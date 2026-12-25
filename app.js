@@ -1,4 +1,4 @@
-/* PULSE — Your Perfect Workout App */
+/* PULSE — Your Perfect Workout App (accounts + cloud sync via Supabase) */
 'use strict';
 
 /* ================= DATA ================= */
@@ -85,9 +85,10 @@ const SPLIT_MUSCLES = {
 };
 
 /* ================= STATE ================= */
-const LS = {profile:'pulse_profile_v1',photos:'pulse_photos_v1',logs:'pulse_logs_v1',measures:'pulse_measures_v1',plan:'pulse_plan_v1',workouts:'pulse_workouts_v1'};
+const LS = {profile:'pulse_profile_v1',photos:'pulse_photos_v1',logs:'pulse_logs_v1',measures:'pulse_measures_v1',plan:'pulse_plan_v1',workouts:'pulse_workouts_v1',offline:'pulse_offline_mode'};
 let state = {profile:null, photos:[], logs:[], measures:[], plan:null, workouts:[]};
 let pendingPhoto = null, currentWorkout = null, logMode = 'weight', camStream = null, restInt = null;
+let client = null, user = null, pendingName = null, localSnapshot = null;
 
 function loadState(){
   try{
@@ -99,7 +100,6 @@ function loadState(){
     state.workouts = JSON.parse(localStorage.getItem(LS.workouts)) || [];
   }catch(e){ /* fresh */ }
 }
-function save(key){ localStorage.setItem(key, JSON.stringify(state[key==='profile'?'profile':key])); }
 function saveAll(){
   localStorage.setItem(LS.profile, JSON.stringify(state.profile));
   localStorage.setItem(LS.photos, JSON.stringify(state.photos));
@@ -115,6 +115,189 @@ const esc = s => String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>
 
 function toast(msg){ const t=$('toast'); t.textContent=msg; t.classList.remove('hidden'); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.add('hidden'),3200); }
 function confetti(){ const c=$('confetti'); c.classList.remove('hidden'); setTimeout(()=>c.classList.add('hidden'),1600); }
+
+/* ================= CLOUD SYNC (Supabase) ================= */
+function setSync(mode){
+  const pill=$('syncPill'); if(!pill) return;
+  pill.className='sync-pill '+(mode==='synced'?'ok':mode==='offline'?'off':'');
+  pill.title={synced:'All changes saved to your account',syncing:'Syncing…',offline:'Cloud unreachable — changes kept on this device',local:'Offline mode — no account connected'}[mode];
+  pill.textContent={synced:'☁️',syncing:'⏳',offline:'⚠️',local:'📴'}[mode];
+}
+const cloudReady = () => !!(client && user);
+
+async function upsertProfileRow(){
+  const p=state.profile; if(!p||!cloudReady()) return;
+  await client.from('profiles').upsert({user_id:user.id,name:p.name,age:p.age,sex:p.sex,goal:p.goal,focus:p.focus,level:p.level,equip:p.equip,days:p.days,height:p.height,weight:p.weight,waist:p.waist,chest:p.chest,updated_at:new Date().toISOString()});
+}
+async function upsertPlanRow(){
+  if(!cloudReady()) return;
+  await client.from('plans').upsert({user_id:user.id,plan:state.plan||[],updated_at:new Date().toISOString()});
+}
+async function upsertPhotoRow(ph){
+  if(!cloudReady()) return;
+  await client.from('photos').upsert({id:ph.id,user_id:user.id,date:ph.date,data_url:ph.dataUrl,weight:ph.weight,note:ph.note||''});
+}
+async function upsertMeasureRow(m){
+  if(!cloudReady()) return;
+  await client.from('measurements').upsert({id:m.date,user_id:user.id,date:m.date,weight:m.weight,chest:m.chest,waist:m.waist,arms:m.arms,thighs:m.thighs,hips:m.hips});
+}
+async function upsertWorkoutRow(w){
+  if(!cloudReady()) return;
+  await client.from('workouts').upsert({id:w.id,user_id:user.id,date:w.date,plan_day_id:w.planDayId,title:w.title,volume:w.volume,sets:w.sets,detail:w.detail||[]});
+}
+async function syncAll(){
+  if(!cloudReady()){ setSync('local'); return; }
+  setSync('syncing');
+  try{
+    await upsertProfileRow(); await upsertPlanRow();
+    for(const m of state.measures) await upsertMeasureRow(m);
+    for(const w of state.workouts) await upsertWorkoutRow(w);
+    for(const p of state.photos) await upsertPhotoRow(p);
+    setSync('synced');
+  }catch(e){ console.warn('sync failed',e); setSync('offline'); }
+}
+function guard(promise, quiet){
+  if(!promise) return Promise.resolve();
+  return promise.then(({error})=>{
+    if(error){ console.warn('Supabase error:', error.message); if(!quiet){ setSync('offline'); toast('⚠️ Sync failed — data kept on this device'); } throw error; }
+    setSync('synced');
+  }).catch(e=>{ if(!quiet) setSync('offline'); });
+}
+
+async function loadFromCloud(){
+  if(!cloudReady()) return;
+  setSync('syncing');
+  const [prof, pho, mea, wor, pln] = await Promise.all([
+    client.from('profiles').select('*').eq('user_id',user.id).maybeSingle(),
+    client.from('photos').select('*').eq('user_id',user.id).order('date'),
+    client.from('measurements').select('*').eq('user_id',user.id).order('date'),
+    client.from('workouts').select('*').eq('user_id',user.id).order('date'),
+    client.from('plans').select('*').eq('user_id',user.id).maybeSingle(),
+  ]);
+  if(prof.data){
+    state.profile = {name:prof.data.name||'Athlete',age:prof.data.age||28,sex:prof.data.sex||'male',goal:prof.data.goal||'muscle',
+      focus:Array.isArray(prof.data.focus)?prof.data.focus:['Chest','Back','Legs'],level:prof.data.level||'beginner',equip:prof.data.equip||'gym',
+      days:prof.data.days||4,height:prof.data.height,weight:prof.data.weight,waist:prof.data.waist,chest:prof.data.chest,createdAt:todayStr()};
+  }
+  state.photos = (pho.data||[]).map(r=>({id:r.id,date:r.date,dataUrl:r.data_url,weight:r.weight,note:r.note||''}));
+  state.measures = (mea.data||[]).map(r=>({id:r.date,date:r.date,weight:r.weight,chest:r.chest,waist:r.waist,arms:r.arms,thighs:r.thighs,hips:r.hips}));
+  state.workouts = (wor.data||[]).map(r=>({id:r.id,date:r.date,planDayId:r.plan_day_id,title:r.title,volume:r.volume,sets:r.sets,detail:r.detail||[]}));
+  state.plan = pln.data?.plan || null;
+  saveAll();
+}
+function hasLocalData(){ return !!(localSnapshot && localSnapshot.profile); }
+async function pushLocalToCloud(){
+  state = JSON.parse(JSON.stringify(localSnapshot));
+  if(!state.plan) state.plan = generatePlan(state.profile);
+  saveAll(); await syncAll();
+  toast('☁️ Imported your local data into your account');
+}
+
+/* ================= BOOT / ROUTES ================= */
+function showOnboarding(prefillName){
+  $('authScreen').classList.add('hidden'); $('app').classList.add('hidden');
+  $('onboarding').classList.remove('hidden');
+  if(prefillName) $('obName').value = prefillName;
+}
+function showAuthScreen(){
+  $('app').classList.add('hidden'); $('onboarding').classList.add('hidden');
+  $('authScreen').classList.remove('hidden');
+}
+function enterLocalApp(){
+  $('authScreen').classList.add('hidden'); $('onboarding').classList.add('hidden');
+  $('app').classList.remove('hidden');
+  if(!state.plan && state.profile) state.plan = generatePlan(state.profile);
+  setSync(cloudReady()?'synced':'local');
+  renderAll();
+}
+async function enterCloudApp(isNewSignup){
+  $('authScreen').classList.add('hidden');
+  try{
+    await loadFromCloud();
+    if(!state.profile){
+      if(hasLocalData()){ await pushLocalToCloud(); $('app').classList.remove('hidden'); renderAll(); return; }
+      showOnboarding(isNewSignup ? (pendingName||'') : (user.email||'').split('@')[0]);
+      return;
+    }
+    $('app').classList.remove('hidden'); renderAll();
+  }catch(e){
+    console.warn('cloud load failed', e); setSync('offline');
+    toast('⚠️ Couldn\'t reach the cloud — showing local data');
+    enterLocalApp();
+  }
+}
+
+/* ================= AUTH ================= */
+let authMode = 'signin';
+function setAuthMode(m){
+  authMode = m;
+  $('tabSignin').classList.toggle('on', m==='signin');
+  $('tabSignup').classList.toggle('on', m==='signup');
+  $('authNameWrap').classList.toggle('hidden', m==='signin');
+  $('authSubmit').textContent = m==='signin' ? 'Sign in' : 'Create my account';
+  $('authTitle').innerHTML = m==='signin' ? 'Welcome <span class="lime">back.</span>' : 'Start your <span class="lime">transformation.</span>';
+  $('authSubtitle').textContent = m==='signin' ? 'Sign in to sync your photos, workouts & progress across devices.' : 'Free account. Your photos & logs stay private to you.';
+  $('authError').classList.add('hidden');
+}
+function showAuthError(msg){ const el=$('authError'); el.textContent=msg; el.classList.remove('hidden'); }
+function authBtnBusy(busy){ const b=$('authSubmit'); b.disabled=busy; if(busy){ b.dataset.old=b.textContent; b.textContent='Please wait…'; } else b.textContent=b.dataset.old||authMode; }
+
+async function doAuth(){
+  const email=$('authEmail').value.trim(), pass=$('authPass').value;
+  if(!email || !pass){ showAuthError('Enter your email and password.'); return; }
+  if(authMode==='signup' && pass.length<6){ showAuthError('Password must be at least 6 characters.'); return; }
+  authBtnBusy(true);
+  try{
+    if(authMode==='signin'){
+      const {error} = await client.auth.signInWithPassword({email, password:pass});
+      if(error) throw error;
+      const {data:{session}} = await client.auth.getSession();
+      user = session.user;
+      await enterCloudApp(false);
+      toast('👋 Welcome back!');
+    }else{
+      pendingName = $('authName').value.trim();
+      const {data, error} = await client.auth.signUp({email, password:pass});
+      if(error) throw error;
+      if(data.session){
+        user = data.user;
+        await enterCloudApp(true);
+        toast('🎉 Account created — let\'s set you up!');
+      }else{
+        showAuthError('Account created. Check your email to confirm, then sign in.');
+        authBtnBusy(false); return;
+      }
+    }
+  }catch(e){
+    showAuthError(e.message || 'Something went wrong — try again.');
+  }
+  authBtnBusy(false);
+}
+async function doReset(){
+  const email=$('authEmail').value.trim();
+  if(!email){ showAuthError('Enter your email above first, then tap forgot password.'); return; }
+  authBtnBusy(true);
+  try{
+    const {error} = await client.auth.resetPasswordForEmail(email);
+    if(error) throw error;
+    $('authError').classList.add('hidden');
+    toast('📧 Reset link sent — check your inbox');
+  }catch(e){ showAuthError(e.message); }
+  authBtnBusy(false);
+}
+async function signOut(){
+  if(client){ await client.auth.signOut(); }
+  localStorage.removeItem(LS.offline);
+  location.reload();
+}
+function continueOffline(){
+  localStorage.setItem(LS.offline,'1');
+  if(state.profile){ enterLocalApp(); } else { showOnboarding(); }
+}
+function goAccount(){
+  localStorage.removeItem(LS.offline);
+  setAuthMode('signin'); showAuthScreen();
+}
 
 /* ================= ONBOARDING ================= */
 let ob = {sex:'male',goal:'muscle',focus:['Chest','Back','Legs'],level:'beginner',equip:'gym',days:4};
@@ -135,20 +318,21 @@ function obNext(step){
   document.querySelectorAll('.ob-step').forEach(s=>s.classList.toggle('hidden', +s.dataset.step!==step));
   $('obBar').style.width = (step*25)+'%';
 }
-function finishOnboarding(skip){
+async function finishOnboarding(skip){
   const num = id => { const v=parseFloat($(id).value); return isNaN(v)?null:v; };
   state.profile = {
-    name: $('obName').value.trim() || 'Athlete',
+    name: $('obName').value.trim() || pendingName || 'Athlete',
     age: num('obAge')||28, sex: ob.sex, goal: ob.goal, focus:[...ob.focus],
     level: ob.level, equip: ob.equip, days: +ob.days,
     height: num('obHeight'), weight: num('obWeight'), waist: num('obWaist'), chest: num('obChest'),
     createdAt: todayStr(),
   };
-  if(state.profile.weight) state.measures.push({date:todayStr(),weight:state.profile.weight,chest:state.profile.chest,waist:state.profile.waist,arms:null,thighs:null,hips:null});
+  if(state.profile.weight) state.measures.push({id:todayStr(),date:todayStr(),weight:state.profile.weight,chest:state.profile.chest,waist:state.profile.waist,arms:null,thighs:null,hips:null});
   state.plan = generatePlan(state.profile);
   saveAll();
   $('onboarding').classList.add('hidden'); $('app').classList.remove('hidden');
   renderAll(); toast('⚡ Your plan is ready — let\'s go!');
+  await syncAll();
 }
 function segVal(id){ const b=$(id).querySelector('button.on'); return b?b.dataset.v:null; }
 
@@ -158,7 +342,6 @@ function pickExercises(muscles, equip, count, used){
   const sorted = pool.sort((a,b)=> (a.equip===equip?-1:0)-(b.equip===equip?-1:0));
   const out=[]; const seen=new Set(used||[]);
   for(const e of sorted){ if(out.length>=count) break; if(!seen.has(e.name)){ out.push(e); seen.add(e.name);} }
-  // fill with bodyweight if short
   if(out.length<count) for(const e of EXERCISES){ if(out.length>=count) break; if(!seen.has(e.name)){ out.push(e); seen.add(e.name);} }
   return out;
 }
@@ -169,7 +352,6 @@ function generatePlan(p){
   const used=[];
   return split.map((title,i)=>{
     const muscles = SPLIT_MUSCLES[title] || ['Full Body'];
-    // prioritise focus muscles first
     const ordered = [...p.focus.filter(f=>muscles.includes(f)), ...muscles.filter(m=>!p.focus.includes(m))];
     const exs = pickExercises(ordered, p.equip, p.days>=5?5:6, used);
     exs.forEach(e=>used.push(e.name));
@@ -180,7 +362,7 @@ function generatePlan(p){
     };
   });
 }
-function regeneratePlan(){ if(!state.profile) return; state.plan = generatePlan(state.profile); saveAll(); renderPlan(); renderDashboard(); toast('↻ New plan generated for your goal'); }
+async function regeneratePlan(){ if(!state.profile) return; state.plan = generatePlan(state.profile); saveAll(); renderPlan(); renderDashboard(); toast('↻ New plan generated for your goal'); await syncAll(); }
 
 /* ================= RENDER: DASHBOARD ================= */
 function renderDashboard(){
@@ -188,12 +370,10 @@ function renderDashboard(){
   $('todayLine').textContent = new Date().toLocaleDateString('en-ZA',{weekday:'long',day:'numeric',month:'long'});
   $('greetName').textContent = p.name.split(' ')[0];
   $('avatarBtn').textContent = (p.name[0]||'A').toUpperCase();
-  // streak
   const days = new Set(state.workouts.map(w=>w.date));
   let streak=0; const d=new Date(); if(!days.has(todayStr())) d.setDate(d.getDate()-1);
   while(days.has(d.toISOString().slice(0,10))){ streak++; d.setDate(d.getDate()-1); }
   $('streakNum').textContent = streak;
-  // stats
   const ms = [...state.measures].sort((a,b)=>a.date.localeCompare(b.date));
   const last = ms[ms.length-1];
   $('statWeight').textContent = last && last.weight ? last.weight+' kg' : '—';
@@ -206,10 +386,9 @@ function renderDashboard(){
   $('statWorkouts').textContent = state.workouts.filter(w=>w.date>=weekAgo).length;
   $('statVolume').textContent = state.workouts.reduce((s,w)=>s+(w.volume||0),0).toLocaleString()+' kg';
   $('statPhotos').textContent = state.photos.length;
-  // today workout: next incomplete day in plan
   const doneToday = state.workouts.some(w=>w.date===todayStr());
   const plan = state.plan||[];
-  const nextDay = plan.find(d=>!state.workouts.some(w=>w.planDayId===d.id && w.date>=weekAgo)) || plan[0];
+  const nextDay = plan.find(dd=>!state.workouts.some(w=>w.planDayId===dd.id && w.date>=weekAgo)) || plan[0];
   const tw = $('todayWorkout');
   if(nextDay){
     tw.innerHTML = `<div class="card today-card ${doneToday?'today-done':''}">
@@ -220,8 +399,6 @@ function renderDashboard(){
       <button class="btn-primary" onclick="startWorkout('${nextDay.id}')">${doneToday?'Train again →':'Start workout →'}</button>
     </div>`;
   }
-  // focus list
-  const focusScores = p.focus.map(m=>({m, score: 55 + Math.floor(Math.random()*0) + (m==='Legs'?10:0)}));
   $('focusList').innerHTML = p.focus.map((m,i)=>`
     <div class="focus-item"><div><b>${FOCUS_LABELS[m]||m}</b><br><small>${i===0?'Top priority — train first each week':i===1?'Secondary focus':'Maintenance + growth'}</small></div>
     <div class="focus-bar"><i style="width:${92-i*14}%"></i></div></div>`).join('');
@@ -260,30 +437,43 @@ function renderCompare(){
   const sorted=[...state.photos].sort((a,b)=>a.date.localeCompare(b.date));
   if(sorted.length<2){ $('compareBox').classList.add('hidden'); $('compareSelects').classList.add('hidden'); $('compareEmpty').classList.remove('hidden'); return; }
   $('compareEmpty').classList.add('hidden'); $('compareBox').classList.remove('hidden'); $('compareSelects').classList.remove('hidden');
-  const opts = sorted.map(p=>`<option value="${p.id}">${fmtDate(p.date)}</option>`).join('');
+  const opts = sorted.map(pp=>`<option value="${pp.id}">${fmtDate(pp.date)}</option>`).join('');
   const bs=$('compareBeforeSel'), as=$('compareAfterSel');
-  if(!bs.options.length){ bs.innerHTML=opts; as.innerHTML=opts; bs.value=sorted[0].id; as.value=sorted[sorted.length-1].id; }
-  const before=sorted.find(p=>p.id===bs.value)||sorted[0], after=sorted.find(p=>p.id===as.value)||sorted[sorted.length-1];
+  if(bs.options.length !== sorted.length){ bs.innerHTML=opts; as.innerHTML=opts; bs.value=sorted[0].id; as.value=sorted[sorted.length-1].id; }
+  const before=sorted.find(pp=>pp.id===bs.value)||sorted[0], after=sorted.find(pp=>pp.id===as.value)||sorted[sorted.length-1];
   $('compareBefore').src=before.dataUrl; $('compareAfter').src=after.dataUrl;
   $('compareBeforeLabel').textContent=fmtDate(before.date); $('compareAfterLabel').textContent=fmtDate(after.date);
-  // fix before image width to match container
   const box=$('compareBox'); $('compareBefore').style.width = box.clientWidth+'px';
 }
-function deletePhoto(id){ if(!confirm('Delete this check-in photo?')) return; state.photos=state.photos.filter(p=>p.id!==id); saveAll(); renderPhoto(); renderDashboard(); toast('Photo deleted'); }
+async function deletePhoto(id){
+  if(!confirm('Delete this check-in photo?')) return;
+  state.photos=state.photos.filter(pp=>pp.id!==id); saveAll();
+  renderPhoto(); renderDashboard(); toast('Photo deleted');
+  if(cloudReady()) await guard(client.from('photos').delete().eq('id',id).eq('user_id',user.id));
+}
 
+async function handlePhotoFile(dataUrl){
+  const compressed = await compressImage(dataUrl);
+  pendingPhoto = compressed;
+  $('photoPreview').src = compressed; $('photoPreview').classList.remove('hidden');
+  $('photoEmpty').classList.add('hidden'); $('photoGuide').classList.remove('hidden');
+  $('savePhotoBtn').classList.remove('hidden');
+}
 $('photoInput').addEventListener('change', e=>{
   const f=e.target.files[0]; if(!f) return;
   const r=new FileReader();
-  r.onload=()=>{ pendingPhoto=r.result; $('photoPreview').src=r.result; $('photoPreview').classList.remove('hidden'); $('photoEmpty').classList.add('hidden'); $('photoGuide').classList.remove('hidden'); $('savePhotoBtn').classList.remove('hidden'); };
+  r.onload=()=>handlePhotoFile(r.result);
   r.readAsDataURL(f);
 });
-function savePhoto(){
+async function savePhoto(){
   if(!pendingPhoto){ toast('Take or upload a photo first'); return; }
   const lastM=[...state.measures].sort((a,b)=>b.date.localeCompare(a.date))[0];
-  state.photos.push({id:'p'+Date.now(), date:todayStr(), dataUrl:pendingPhoto, weight:lastM?lastM.weight:null, note:''});
+  const entry={id:'p'+Date.now(), date:todayStr(), dataUrl:pendingPhoto, weight:lastM?lastM.weight:null, note:''};
+  state.photos.push(entry);
   saveAll(); pendingPhoto=null;
   $('photoPreview').classList.add('hidden'); $('photoEmpty').classList.remove('hidden'); $('photoGuide').classList.add('hidden'); $('savePhotoBtn').classList.add('hidden');
-  renderPhoto(); renderDashboard(); confetti(); toast('📸 Check-in saved — keep the same pose next time!');
+  renderPhoto(); renderDashboard(); confetti(); toast('📸 Check-in saved!');
+  if(cloudReady()) await guard(upsertPhotoRow(entry));
 }
 /* Camera */
 async function openCamera(){
@@ -297,9 +487,22 @@ function capturePhoto(){
   const v=$('camVideo'), c=$('camCanvas');
   c.width=v.videoWidth||720; c.height=v.videoHeight||960;
   c.getContext('2d').drawImage(v,0,0,c.width,c.height);
-  pendingPhoto=c.toDataURL('image/jpeg',0.85);
-  $('photoPreview').src=pendingPhoto; $('photoPreview').classList.remove('hidden'); $('photoEmpty').classList.add('hidden'); $('photoGuide').classList.remove('hidden'); $('savePhotoBtn').classList.remove('hidden');
+  handlePhotoFile(c.toDataURL('image/jpeg',0.9));
   closeCamera(); toast('📸 Captured — tap Save check-in');
+}
+function compressImage(dataUrl, maxEdge=1000, q=0.82){
+  return new Promise(resolve=>{
+    const img=new Image();
+    img.onload=()=>{
+      const scale=Math.min(1, maxEdge/Math.max(img.width,img.height));
+      const c=document.createElement('canvas');
+      c.width=Math.round(img.width*scale); c.height=Math.round(img.height*scale);
+      c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+      resolve(c.toDataURL('image/jpeg',q));
+    };
+    img.onerror=()=>resolve(dataUrl);
+    img.src=dataUrl;
+  });
 }
 $('compareRange').addEventListener('input', e=>{ $('compareBeforeWrap').style.width=e.target.value+'%'; });
 $('compareBeforeSel').addEventListener('change', renderCompare);
@@ -314,7 +517,6 @@ function renderAnalysis(){
   const w = last?.weight || p.weight, h=p.height, waist=last?.waist||p.waist, chest=last?.chest||p.chest;
   if(!w||!h){ el.innerHTML='<p class="muted">Add your height &amp; weight in Profile to unlock analysis.</p>'; return; }
   const bmi = +(w/((h/100)**2)).toFixed(1);
-  // body fat estimate (navy method-ish, simplified)
   let bf=null;
   if(waist && chest){ const ratio=waist/chest; bf = Math.round((p.sex==='male' ? (ratio*38-14) : (ratio*42-20)) + (bmi-22)*0.6); bf=Math.max(6,Math.min(38,bf)); }
   const leanMass = bf? +(w*(1-bf/100)).toFixed(1) : null;
@@ -342,31 +544,32 @@ function renderPlan(){
   const p=state.profile, plan=state.plan||[];
   $('planSub').textContent = p ? `${GOAL_INFO[p.goal].label} · ${p.level} · ${p.equip==='gym'?'Full gym':p.equip} · ${p.days} days/week` : '';
   const weekAgo=new Date(Date.now()-7*864e5).toISOString().slice(0,10);
-  $('weekStrip').innerHTML = plan.map(d=>{
-    const done=state.workouts.some(w=>w.planDayId===d.id && w.date>=weekAgo);
-    return `<button class="day-pill ${done?'done':''}" onclick="document.getElementById('pd-${d.id}').scrollIntoView({behavior:'smooth'})"><b>${d.dayLabel}</b><small>${esc(d.title)}</small></button>`;
+  $('weekStrip').innerHTML = plan.map(dd=>{
+    const done=state.workouts.some(w=>w.planDayId===dd.id && w.date>=weekAgo);
+    return `<button class="day-pill ${done?'done':''}" onclick="document.getElementById('pd-${dd.id}').scrollIntoView({behavior:'smooth'})"><b>${dd.dayLabel}</b><small>${esc(dd.title)}</small></button>`;
   }).join('');
-  $('planDays').innerHTML = plan.map(d=>`
-    <div class="plan-day" id="pd-${d.id}">
-      <div class="plan-day-head"><div><span class="badge">${d.dayLabel}</span><h3 style="margin-top:8px">${esc(d.title)}</h3><p class="muted small">${esc(d.focus)}</p></div>
-      <button class="btn-primary" onclick="startWorkout('${d.id}')">Start →</button></div>
-      ${d.exercises.map((e,i)=>`
+  $('planDays').innerHTML = plan.map(dd=>`
+    <div class="plan-day" id="pd-${dd.id}">
+      <div class="plan-day-head"><div><span class="badge">${dd.dayLabel}</span><h3 style="margin-top:8px">${esc(dd.title)}</h3><p class="muted small">${esc(dd.focus)}</p></div>
+      <button class="btn-primary" onclick="startWorkout('${dd.id}')">Start →</button></div>
+      ${dd.exercises.map((e,i)=>`
         <div class="ex-row"><span class="ex-num">${i+1}</span>
           <div class="ex-info"><b>${esc(e.name)}</b><small>${esc(e.cue)} · ${e.muscle} · ${e.equip}</small></div>
           <div class="ex-sets"><b>${e.sets} × ${e.repsMin}–${e.repsMax}</b><small>rest ${e.rest}s</small></div>
-          <button class="swap-btn" onclick="swapExercise('${d.id}',${i})">⇄ Swap</button>
+          <button class="swap-btn" onclick="swapExercise('${dd.id}',${i})">⇄ Swap</button>
         </div>`).join('')}
     </div>`).join('');
   renderLibrary();
 }
-function swapExercise(dayId, idx){
-  const day=state.plan.find(d=>d.id===dayId); if(!day) return;
+async function swapExercise(dayId, idx){
+  const day=state.plan.find(dd=>dd.id===dayId); if(!day) return;
   const cur=day.exercises[idx];
   const alts=EXERCISES.filter(e=>e.muscle===cur.muscle && e.name!==cur.name && (e.equip===state.profile.equip||e.equip==='bodyweight'));
   if(!alts.length){ toast('No alternative for this muscle with your equipment'); return; }
   const next=alts[Math.floor(Math.random()*alts.length)];
   day.exercises[idx]={...cur,name:next.name,cue:next.cue,equip:next.equip};
   saveAll(); renderPlan(); toast('⇄ Swapped to '+next.name);
+  await syncAll();
 }
 function renderLibrary(){
   const q=($('libSearch').value||'').toLowerCase(), m=$('libMuscle').value, eq=$('libEquip').value;
@@ -382,8 +585,8 @@ $('libEquip').addEventListener('change', renderLibrary);
 
 /* ================= WORKOUT LOGGER ================= */
 function startWorkout(dayId){
-  const day=state.plan.find(d=>d.id===dayId); if(!day) return;
-  currentWorkout={dayId, title:day.title, exercises:day.exercises.map(e=>({...e, setsDone:e.sets, log:Array.from({length:e.sets},()=>({weight:'',reps:'',done:false}))}))};
+  const day=state.plan.find(dd=>dd.id===dayId); if(!day) return;
+  currentWorkout={dayId, title:day.title, exercises:day.exercises.map(e=>({...e, log:Array.from({length:e.sets},()=>({weight:'',reps:'',done:false}))}))};
   $('wmTitle').textContent=day.title; $('wmSub').textContent=day.focus+' · tap ✓ after each set';
   renderWorkoutModal(); $('workoutModal').classList.remove('hidden');
 }
@@ -416,16 +619,18 @@ function startRest(sec){
 }
 function skipRest(){ clearInterval(restInt); $('restTimer').classList.add('hidden'); }
 function closeWorkout(){ skipRest(); currentWorkout=null; $('workoutModal').classList.add('hidden'); }
-function finishWorkout(){
+async function finishWorkout(){
   if(!currentWorkout) return;
   let volume=0, setsDone=0;
   currentWorkout.exercises.forEach(e=>e.log.forEach(s=>{ if(s.done){ setsDone++; volume+= (parseFloat(s.weight)||0)*(parseFloat(s.reps)||0); } }));
   if(!setsDone){ toast('Complete at least one set first'); return; }
-  state.workouts.push({id:'w'+Date.now(), date:todayStr(), planDayId:currentWorkout.dayId, title:currentWorkout.title, volume:Math.round(volume), sets:setsDone,
-    detail:currentWorkout.exercises.map(e=>({name:e.name, log:e.log.filter(s=>s.done).map(s=>({w:+s.weight||0,r:+s.reps||0}))}))});
+  const entry={id:'w'+Date.now(), date:todayStr(), planDayId:currentWorkout.dayId, title:currentWorkout.title, volume:Math.round(volume), sets:setsDone,
+    detail:currentWorkout.exercises.map(e=>({name:e.name, log:e.log.filter(s=>s.done).map(s=>({w:+s.weight||0,r:+s.reps||0}))}))};
+  state.workouts.push(entry);
   saveAll(); closeWorkout(); confetti();
   toast(`🎉 Workout complete! ${setsDone} sets · ${Math.round(volume).toLocaleString()} kg volume`);
   renderAll();
+  if(cloudReady()) await guard(upsertWorkoutRow(entry));
 }
 
 /* ================= PROGRESS ================= */
@@ -443,23 +648,24 @@ function renderProgress(){
     const diff=+(mms[mms.length-1].waist-mms[0].waist).toFixed(1);
     $('measureStats').innerHTML=`<span>Waist <b>${mms[0].waist} → ${mms[mms.length-1].waist} cm</b></span><span>Change <b>${diff>0?'+':''}${diff} cm</b></span>`;
   } else $('measureStats').innerHTML='<span class="muted">Log waist + chest to track body composition.</span>';
-  // PRs
   const prs={};
-  state.workouts.forEach(w=>(w.detail||[]).forEach(d=>d.log.forEach(s=>{ if(s.w>0){ const k=d.name; if(!prs[k]||s.w>prs[k].w) prs[k]={w:s.w,r:s.r,date:w.date}; } })));
+  state.workouts.forEach(w=>(w.detail||[]).forEach(dd=>dd.log.forEach(s=>{ if(s.w>0){ const k=dd.name; if(!prs[k]||s.w>prs[k].w) prs[k]={w:s.w,r:s.r,date:w.date}; } })));
   const prList=Object.entries(prs).sort((a,b)=>b[1].w-a[1].w).slice(0,8);
   $('prList').innerHTML = prList.length? prList.map(([n,v])=>`<div class="pr-item"><div><b>${esc(n)}</b><small>${fmtDate(v.date)} · ${v.r} reps</small></div><b>${v.w} kg</b></div>`).join('') : '<p class="muted">Complete workouts and log heavy sets — your PRs will appear here.</p>';
-  // consistency: last 28 days
   const done=new Set(state.workouts.map(w=>w.date));
   let cells='';
-  for(let i=27;i>=0;i--){ const d=new Date(Date.now()-i*864e5); const ds=d.toISOString().slice(0,10);
-    cells+=`<div class="cons-day"><div class="cons-cell ${done.has(ds)?'hit':''}">${done.has(ds)?'✓':''}</div>${d.getDate()}</div>`; }
+  for(let i=27;i>=0;i--){ const dd=new Date(Date.now()-i*864e5); const ds=dd.toISOString().slice(0,10);
+    cells+=`<div class="cons-day"><div class="cons-cell ${done.has(ds)?'hit':''}">${done.has(ds)?'✓':''}</div>${dd.getDate()}</div>`; }
   $('consistency').innerHTML=`<div class="cons-grid">${cells}</div><p class="muted small" style="margin-top:10px">${state.workouts.filter(w=>w.date>=new Date(Date.now()-28*864e5).toISOString().slice(0,10)).length} workouts in the last 28 days</p>`;
-  // table
   $('measureTable').querySelector('tbody').innerHTML=[...ms].reverse().map(m=>`
     <tr><td>${fmtDate(m.date)}</td><td>${m.weight??'—'}</td><td>${m.chest??'—'}</td><td>${m.waist??'—'}</td><td>${m.arms??'—'}</td><td>${m.thighs??'—'}</td><td>${m.hips??'—'}</td>
     <td><button class="del-btn" onclick="deleteMeasure('${m.date}')">Delete</button></td></tr>`).join('') || '<tr><td colspan="8" class="muted">No measurements yet.</td></tr>';
 }
-function deleteMeasure(date){ if(!confirm('Delete this entry?')) return; state.measures=state.measures.filter(m=>m.date!==date); saveAll(); renderAll(); }
+async function deleteMeasure(date){
+  if(!confirm('Delete this entry?')) return;
+  state.measures=state.measures.filter(m=>m.date!==date); saveAll(); renderAll();
+  if(cloudReady()) await guard(client.from('measurements').delete().eq('id',date).eq('user_id',user.id));
+}
 
 /* Line chart (canvas, no deps) */
 function drawLineChart(canvas, data, color){
@@ -473,21 +679,17 @@ function drawLineChart(canvas, data, color){
     ctx.fillText(data.length===1?'Log one more entry to see your trend 📈':'No data yet — log your first entry', W/2, H/2);
     return;
   }
-  const ys=data.map(d=>d.y), min=Math.min(...ys), max=Math.max(...ys), pad=(max-min)*0.25||1;
+  const ys=data.map(dd=>dd.y), min=Math.min(...ys), max=Math.max(...ys), pad=(max-min)*0.25||1;
   const lo=min-pad, hi=max+pad;
   const X=i=>24+(W-48)*(i/(data.length-1)), Y=v=>H-26-(H-52)*((v-lo)/(hi-lo));
-  // grid
   ctx.strokeStyle='#26262B'; ctx.lineWidth=1;
   for(let i=0;i<4;i++){ const y=14+(H-40)*(i/3); ctx.beginPath(); ctx.moveTo(24,y); ctx.lineTo(W-24,y); ctx.stroke(); }
-  // line
   ctx.strokeStyle=color; ctx.lineWidth=2.5; ctx.lineJoin='round'; ctx.beginPath();
-  data.forEach((d,i)=>{ i?ctx.lineTo(X(i),Y(d.y)):ctx.moveTo(X(i),Y(d.y)); }); ctx.stroke();
-  // fill
+  data.forEach((dd,i)=>{ i?ctx.lineTo(X(i),Y(dd.y)):ctx.moveTo(X(i),Y(dd.y)); }); ctx.stroke();
   ctx.lineTo(X(data.length-1),H-26); ctx.lineTo(X(0),H-26); ctx.closePath();
   ctx.fillStyle=color+'22'; ctx.fill();
-  // points + labels
   ctx.fillStyle=color;
-  data.forEach((d,i)=>{ ctx.beginPath(); ctx.arc(X(i),Y(d.y),3.5,0,7); ctx.fill(); });
+  data.forEach((dd,i)=>{ ctx.beginPath(); ctx.arc(X(i),Y(dd.y),3.5,0,7); ctx.fill(); });
   ctx.fillStyle='#9CA3AF'; ctx.font='11px Inter'; ctx.textAlign='center';
   ctx.fillText(fmtDate(data[0].x), X(0)+18, H-8);
   ctx.fillText(fmtDate(data[data.length-1].x), X(data.length-1)-18, H-8);
@@ -517,15 +719,16 @@ function openLogModal(mode){
   $('logModal').classList.remove('hidden');
 }
 function closeLogModal(){ $('logModal').classList.add('hidden'); }
-function saveLog(){
+async function saveLog(){
   const num=id=>{ const v=parseFloat($(id)?.value); return isNaN(v)?null:v; };
   const date=$('lgDate').value||todayStr();
   const existing=state.measures.find(m=>m.date===date);
-  const entry=existing||{date};
+  const entry=existing||{id:date,date};
   entry.weight=num('lgWeight');
   if(logMode==='measure'){ entry.chest=num('lgChest'); entry.waist=num('lgWaist'); entry.arms=num('lgArms'); entry.thighs=num('lgThighs'); entry.hips=num('lgHips'); }
   if(!existing) state.measures.push(entry);
   saveAll(); closeLogModal(); renderAll(); toast('✓ Logged for '+fmtDate(date));
+  if(cloudReady()) await guard(upsertMeasureRow(entry));
 }
 
 /* ================= PROFILE ================= */
@@ -540,25 +743,54 @@ function renderProfile(){
     if(i>=0) p.focus.splice(i,1); else { if(p.focus.length>=3){ toast('Max 3 focus muscles'); return; } p.focus.push(m); }
     c.classList.toggle('on');
   }));
+  const acc=$('accountCard');
+  if(user){
+    acc.innerHTML = `<div class="card-head"><h3>👤 Account</h3><span class="badge">☁️ Cloud sync</span></div>
+      <p style="font-weight:600;margin-bottom:4px">${esc(user.email)}</p>
+      <p class="muted small" style="margin-bottom:12px">Your photos, workouts &amp; measurements sync to your private account automatically.</p>
+      <button class="btn-ghost danger-btn" style="margin-top:0" onclick="signOut()">Sign out</button>`;
+  } else {
+    acc.innerHTML = `<div class="card-head"><h3>👤 Account</h3><span class="badge">📴 Offline mode</span></div>
+      <p class="muted small" style="margin-bottom:12px">Your data lives only on this device. Create a free account to back it up in the cloud and access it anywhere.</p>
+      <button class="btn-primary" onclick="goAccount()">Create free account →</button>`;
+  }
 }
-function saveProfile(){
+async function saveProfile(){
   const p=state.profile;
   p.name=$('pfName').value.trim()||p.name; p.age=+$('pfAge').value||p.age; p.height=+$('pfHeight').value||p.height;
   p.goal=$('pfGoal').value; p.level=$('pfLevel').value; p.equip=$('pfEquip').value; p.days=+$('pfDays').value;
   state.plan=generatePlan(p); saveAll(); renderAll(); toast('✓ Profile saved — plan rebuilt for your new goal');
+  await syncAll();
 }
-function clearAll(){ if(!confirm('Delete ALL your data (photos, workouts, measurements)? This cannot be undone.')) return;
+async function clearAll(){
+  if(!confirm('Delete ALL your data (photos, workouts, measurements)? This cannot be undone.')) return;
+  if(cloudReady()){
+    try{
+      await Promise.all([
+        client.from('photos').delete().eq('user_id',user.id),
+        client.from('measurements').delete().eq('user_id',user.id),
+        client.from('workouts').delete().eq('user_id',user.id),
+        client.from('plans').delete().eq('user_id',user.id),
+        client.from('profiles').delete().eq('user_id',user.id),
+      ]);
+    }catch(e){ console.warn('cloud clear failed',e); }
+  }
   Object.values(LS).forEach(k=>localStorage.removeItem(k));
-  state={profile:null,photos:[],logs:[],measures:[],plan:null,workouts:[]};
   location.reload();
 }
-function loadDemo(){
+async function loadDemo(){
   const p=state.profile; if(!p) return;
   const today=new Date();
   const weights=[82.4,81.9,81.5,81.2,80.8,80.5,80.1,79.8];
-  state.measures=weights.map((w,i)=>{ const d=new Date(today- (weights.length-1-i)*7*864e5); return {date:d.toISOString().slice(0,10),weight:w,chest:102-i*0.4,waist:88-i*0.8,arms:36, thighs:58, hips:96}; });
-  state.workouts=[0,1,2,3,4,5].map(i=>{ const d=new Date(today-(5-i)*864e5); return {id:'dw'+i,date:d.toISOString().slice(0,10),planDayId:'d'+(i%4),title:(state.plan?.[i%4]?.title||'Workout'),volume:3200+i*450,sets:18+i,detail:[{name:'Barbell Bench Press',log:[{w:60+i*2.5,r:8},{w:60+i*2.5,r:8}]},{name:'Barbell Squat',log:[{w:80+i*2.5,r:6}]}]}; });
+  state.measures=weights.map((w,i)=>{ const dd=new Date(today- (weights.length-1-i)*7*864e5); const ds=dd.toISOString().slice(0,10); return {id:ds,date:ds,weight:w,chest:102-i*0.4,waist:88-i*0.8,arms:36, thighs:58, hips:96}; });
+  state.workouts=[0,1,2,3,4,5].map(i=>{ const dd=new Date(today-(5-i)*864e5); const ds=dd.toISOString().slice(0,10); return {id:'dw'+i,date:ds,planDayId:'d'+(i%4),title:(state.plan?.[i%4]?.title||'Workout'),volume:3200+i*450,sets:18+i,detail:[{name:'Barbell Bench Press',log:[{w:60+i*2.5,r:8},{w:60+i*2.5,r:8}]},{name:'Barbell Squat',log:[{w:80+i*2.5,r:6}]}]}; });
   saveAll(); renderAll(); toast('✨ Demo data loaded — explore Progress!');
+  await syncAll();
+}
+function exportData(){
+  const blob=new Blob([JSON.stringify({profile:state.profile,photos:state.photos,measures:state.measures,workouts:state.workouts,plan:state.plan},null,2)],{type:'application/json'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='pulse-data-'+todayStr()+'.json'; a.click();
+  toast('⬇️ Data exported');
 }
 
 /* ================= NAV / INIT ================= */
@@ -575,21 +807,30 @@ function showView(name){
 }
 function renderAll(){ renderDashboard(); renderPhoto(); renderPlan(); renderProgress(); renderProfile(); }
 
-function init(){
-  loadState();
-  // onboarding widgets
+function initOnboardingWidgets(){
   segInit('obSex','sex'); segInit('obGoal','goal'); segInit('obLevel','level'); segInit('obEquip','equip'); segInit('obDays','days');
-  // goal cards are buttons too
   $('obGoal').querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{ ob.goal=b.dataset.v; }));
   chipInit($('obFocus'), ob.focus, 3);
-  // muscle filter options
   $('libMuscle').innerHTML='<option value="">All muscles</option>'+MUSCLES.map(m=>`<option>${m}</option>`).join('');
-  if(state.profile){
-    $('app').classList.remove('hidden');
-    if(!state.plan) state.plan=generatePlan(state.profile);
-    renderAll();
-  } else {
-    $('onboarding').classList.remove('hidden');
+}
+
+async function init(){
+  loadState();
+  localSnapshot = JSON.parse(JSON.stringify(state));
+  initOnboardingWidgets();
+  if(window.supabase && typeof SUPABASE_URL!=='undefined' && !localStorage.getItem(LS.offline)){
+    try{
+      client = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+      client.auth.onAuthStateChange((event, session)=>{
+        if(event==='SIGNED_OUT'){ user=null; location.reload(); }
+      });
+      const {data:{session}} = await client.auth.getSession();
+      if(session?.user){ user=session.user; await enterCloudApp(false); return; }
+      setAuthMode('signin'); showAuthScreen();
+      return;
+    }catch(e){ console.warn('supabase init failed, going offline', e); client=null; }
   }
+  // offline / fallback mode
+  if(state.profile){ enterLocalApp(); } else { showOnboarding(); }
 }
 document.addEventListener('DOMContentLoaded', init);

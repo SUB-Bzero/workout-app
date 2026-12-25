@@ -238,6 +238,25 @@ td{padding:10px;border-bottom:1px solid var(--line)}
 
 canvas{width:100%;display:block}
 
+/* ---------- Auth / Login ---------- */
+.auth-screen{position:fixed;inset:0;background:radial-gradient(900px 600px at 80% -10%,#2A3310 0%,transparent 60%),radial-gradient(700px 500px at 0% 110%,#1E1B3A 0%,transparent 55%),var(--bg);display:flex;align-items:center;justify-content:center;padding:20px;z-index:60;overflow-y:auto}
+.auth-card{background:rgba(20,20,22,.94);border:1px solid var(--line);border-radius:26px;padding:34px 30px;max-width:440px;width:100%;box-shadow:var(--shadow);backdrop-filter:blur(12px)}
+.auth-card .ob-logo{margin-bottom:14px}
+.auth-card h1{font-size:1.9rem;line-height:1.1;margin-bottom:8px}
+.auth-card .btn-primary{width:100%;margin-top:6px}
+.auth-tabs{display:flex;gap:6px;background:var(--bg2);border:1px solid var(--line);border-radius:14px;padding:5px;margin:18px 0 20px}
+.auth-tabs button{flex:1;padding:11px;border-radius:10px;font-weight:700;font-size:.9rem;color:var(--muted);transition:.2s}
+.auth-tabs button.on{background:var(--lime);color:#111}
+.auth-forgot{display:block;margin:12px auto 0;color:var(--muted);font-size:.85rem;text-decoration:underline}
+.auth-forgot:hover{color:var(--lime)}
+.auth-divider{display:flex;align-items:center;gap:12px;margin:18px 0;color:var(--muted);font-size:.8rem}
+.auth-divider::before,.auth-divider::after{content:"";flex:1;height:1px;background:var(--line)}
+.auth-fine{margin-top:16px;color:var(--muted);font-size:.75rem;text-align:center;line-height:1.5}
+.auth-error{background:#2A1414;border:1px solid #5A2626;color:#FFB0B0;border-radius:12px;padding:12px 14px;font-size:.85rem;margin-bottom:14px;line-height:1.4}
+.sync-pill{background:var(--card2);border:1px solid var(--line);border-radius:99px;padding:8px 12px;font-size:.85rem;min-width:44px;text-align:center}
+.sync-pill.off{border-color:#5A2626;background:#2A1414}
+.sync-pill.ok{border-color:#3A4A14;background:#1C2410}
+
 @media(min-width:900px){
   .modal{align-items:center;padding:20px}
   .modal-card{border-radius:24px}
