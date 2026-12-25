@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>PULSE — Your Perfect Workout App</title>
+<meta name="description" content="Take a photo, get your personalised workout plan, and track your progress.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- AUTH / LOGIN -->
+<div id="authScreen" class="auth-screen hidden">
+  <div class="auth-card">
+    <div class="ob-logo">⚡ PULSE</div>
+    <h1 id="authTitle">Welcome <span class="lime">back.</span></h1>
+    <p class="ob-sub" id="authSubtitle">Sign in to sync your photos, workouts &amp; progress across devices.</p>
+
+    <div class="auth-tabs">
+      <button id="tabSignin" class="on" onclick="setAuthMode('signin')">Sign in</button>
+      <button id="tabSignup" onclick="setAuthMode('signup')">Create account</button>
+    </div>
+
+    <div id="authNameWrap" class="field hidden">
+      <span>Your name</span><input id="authName" type="text" placeholder="e.g. Alex" autocomplete="name">
+    </div>
+    <div class="field"><span>Email</span><input id="authEmail" type="email" placeholder="you@email.com" autocomplete="email"></div>
+    <div class="field"><span>Password</span><input id="authPass" type="password" placeholder="••••••••" autocomplete="current-password" onkeydown="if(event.key==='Enter')doAuth()"></div>
+
+    <div id="authError" class="auth-error hidden"></div>
+
+    <button id="authSubmit" class="btn-primary" onclick="doAuth()">Sign in</button>
+    <button class="auth-forgot" onclick="doReset()">Forgot password?</button>
+
+    <div class="auth-divider"><span>or</span></div>
+    <button class="btn-ghost" onclick="continueOffline()">Continue without an account (offline mode)</button>
+    <p class="auth-fine">Your data is protected — every account sees only its own photos &amp; logs.</p>
+  </div>
+</div>
+
+<!-- ONBOARDING -->
+<div id="onboarding" class="onboarding hidden">
+  <div class="ob-card">
+    <div class="ob-progress"><div id="obBar" class="ob-bar"></div></div>
+    <div class="ob-logo">⚡ PULSE</div>
+
+    <!-- Step 1 -->
+    <div class="ob-step" data-step="1">
+      <h1>Let's build your<br><span class="lime">perfect plan.</span></h1>
+      <p class="ob-sub">Take a photo. Get exercises made for <em>your</em> body. Watch yourself transform.</p>
+      <label class="field"><span>Your name</span><input id="obName" type="text" placeholder="e.g. Alex" autocomplete="name"></label>
+      <label class="field"><span>Age</span><input id="obAge" type="number" min="14" max="90" placeholder="28"></label>
+      <div class="field"><span>Biological sex</span>
+        <div class="seg" id="obSex"><button data-v="male" class="on">Male</button><button data-v="female">Female</button></div>
+      </div>
+      <button class="btn-primary" onclick="obNext(2)">Continue →</button>
+    </div>
+
+    <!-- Step 2 -->
+    <div class="ob-step hidden" data-step="2">
+      <h1>What's your <span class="lime">goal?</span></h1>
+      <p class="ob-sub">This shapes everything — your split, reps, and photo analysis.</p>
+      <div class="goal-grid" id="obGoal">
+        <button data-v="muscle" class="goal-card on"><span class="gc-icon">💪</span><b>Build Muscle</b><small>Size &amp; definition</small></button>
+        <button data-v="fatloss" class="goal-card"><span class="gc-icon">🔥</span><b>Lose Fat</b><small>Lean &amp; shredded</small></button>
+        <button data-v="strength" class="goal-card"><span class="gc-icon">🏋️</span><b>Get Strong</b><small>Max power &amp; PRs</small></button>
+        <button data-v="tone" class="goal-card"><span class="gc-icon">✨</span><b>Tone Up</b><small>Fit &amp; athletic</small></button>
+      </div>
+      <div class="field"><span>Where do you want to grow most? <em>(pick up to 3)</em></span>
+        <div class="chip-wrap" id="obFocus"></div>
+      </div>
+      <div class="ob-nav"><button class="btn-ghost" onclick="obNext(1)">← Back</button><button class="btn-primary" onclick="obNext(3)">Continue →</button></div>
+    </div>
+
+    <!-- Step 3 -->
+    <div class="ob-step hidden" data-step="3">
+      <h1>Your <span class="lime">training setup</span></h1>
+      <div class="field"><span>Experience</span>
+        <div class="seg" id="obLevel"><button data-v="beginner" class="on">Beginner<br><small>&lt; 6 months</small></button><button data-v="intermediate">Intermediate<br><small>6–24 months</small></button><button data-v="advanced">Advanced<br><small>2+ years</small></button></div>
+      </div>
+      <div class="field"><span>Equipment</span>
+        <div class="seg" id="obEquip"><button data-v="gym" class="on">Full Gym</button><button data-v="dumbbells">Dumbbells</button><button data-v="bodyweight">Bodyweight</button></div>
+      </div>
+      <div class="field"><span>Days per week</span>
+        <div class="seg days" id="obDays"><button data-v="2">2</button><button data-v="3">3</button><button data-v="4" class="on">4</button><button data-v="5">5</button><button data-v="6">6</button></div>
+      </div>
+      <div class="ob-nav"><button class="btn-ghost" onclick="obNext(2)">← Back</button><button class="btn-primary" onclick="obNext(4)">Continue →</button></div>
+    </div>
+
+    <!-- Step 4 -->
+    <div class="ob-step hidden" data-step="4">
+      <h1>Your <span class="lime">starting point</span></h1>
+      <p class="ob-sub">You can update this anytime. We use it for your photo analysis &amp; calorie targets.</p>
+      <div class="row2">
+        <label class="field"><span>Height (cm)</span><input id="obHeight" type="number" min="120" max="230" placeholder="178"></label>
+        <label class="field"><span>Weight (kg)</span><input id="obWeight" type="number" min="35" max="250" step="0.1" placeholder="78"></label>
+      </div>
+      <div class="row2">
+        <label class="field"><span>Waist (cm)</span><input id="obWaist" type="number" min="50" max="180" placeholder="84"></label>
+        <label class="field"><span>Chest (cm)</span><input id="obChest" type="number" min="60" max="200" placeholder="100"></label>
+      </div>
+      <div class="ob-nav"><button class="btn-ghost" onclick="obNext(3)">← Back</button><button class="btn-primary" onclick="finishOnboarding()">Build My Plan ⚡</button></div>
+      <p class="ob-skip"><button onclick="finishOnboarding(true)">Skip measurements →</button></p>
+    </div>
+  </div>
+</div>
+
+<!-- APP SHELL -->
+<div id="app" class="hidden">
+  <header class="topbar">
+    <div class="brand">⚡ PULSE</div>
+    <div class="top-right">
+      <div class="sync-pill" id="syncPill" title="Cloud sync status">☁️</div>
+      <div class="streak-pill" id="streakPill" title="Day streak">🔥 <b id="streakNum">0</b></div>
+      <button class="avatar-btn" id="avatarBtn" onclick="showView('profile')">A</button>
+    </div>
+  </header>
+
+  <main class="main">
+    <!-- DASHBOARD -->
+    <section id="view-dashboard" class="view">
+      <div class="dash-head">
+        <div>
+          <p class="date-line" id="todayLine"></p>
+          <h1 id="greeting">Let's go, <span class="lime" id="greetName">Athlete</span> 💪</h1>
+        </div>
+        <button class="btn-dark" onclick="showView('photo')">📸 Check-in</button>
+      </div>
+
+      <div class="stat-row">
+        <div class="stat-card"><span class="stat-label">Weight</span><b id="statWeight">—</b><small id="statWeightDelta"></small></div>
+        <div class="stat-card"><span class="stat-label">Workouts</span><b id="statWorkouts">0</b><small>this week</small></div>
+        <div class="stat-card"><span class="stat-label">Volume</span><b id="statVolume">0</b><small>kg lifted</small></div>
+        <div class="stat-card"><span class="stat-label">Photos</span><b id="statPhotos">0</b><small>check-ins</small></div>
+      </div>
+
+      <div id="todayWorkout"></div>
+
+      <div class="grid2">
+        <div class="card">
+          <div class="card-head"><h3>📈 Weight trend</h3><button class="link" onclick="showView('progress')">View all →</button></div>
+          <canvas id="dashChart" height="140"></canvas>
+          <div class="mini-legend"><span class="dot lime-dot"></span> Body weight <span id="dashChartNote" class="muted"></span></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h3>🎯 Your focus</h3></div>
+          <div id="focusList"></div>
+          <div class="protein-box" id="proteinBox"></div>
+        </div>
+      </div>
+
+      <div class="card photo-cta">
+        <div>
+          <h3>📸 Photo check-in</h3>
+          <p>Take a photo of yourself — we'll track your transformation and tell you what to train next.</p>
+        </div>
+        <button class="btn-primary" onclick="showView('photo')">Take photo →</button>
+      </div>
+    </section>
+
+    <!-- PHOTO -->
+    <section id="view-photo" class="view hidden">
+      <h1 class="view-title">📸 Body Check-in</h1>
+      <p class="view-sub">Same pose, same light, same time of day — every week. That's how progress shows.</p>
+
+      <div class="grid2">
+        <div class="card">
+          <div class="card-head"><h3>New check-in</h3><span class="badge" id="photoDateBadge"></span></div>
+          <div class="photo-stage" id="photoStage">
+            <div class="photo-empty" id="photoEmpty">
+              <div class="silhouette">🧍</div>
+              <p><b>No photo yet</b><br><span class="muted">Stand in front of a plain wall, feet shoulder-width, arms relaxed.</span></p>
+            </div>
+            <img id="photoPreview" class="hidden" alt="Your check-in photo">
+            <div class="photo-guide hidden" id="photoGuide"><span>Align head &amp; feet with the outline</span></div>
+          </div>
+          <div class="photo-actions">
+            <label class="btn-primary file-btn">📷 Take / Upload<input type="file" id="photoInput" accept="image/*" capture="environment" hidden></label>
+            <button class="btn-ghost" id="cameraBtn" onclick="openCamera()">🎥 Camera</button>
+            <button class="btn-ghost hidden" id="savePhotoBtn" onclick="savePhoto()">Save check-in ✓</button>
+          </div>
+          <div class="pose-tips">
+            <b>📐 Perfect pose checklist</b>
+            <label><input type="checkbox"> Front view, arms at sides</label>
+            <label><input type="checkbox"> Same time of day (morning, fasted)</label>
+            <label><input type="checkbox"> Same lighting &amp; background</label>
+            <label><input type="checkbox"> Fitted clothing or shirtless</label>
+          </div>
+        </div>
+
+        <div>
+          <div class="card" id="analysisCard">
+            <div class="card-head"><h3>🧬 Your physique analysis</h3><span class="badge">AI estimate</span></div>
+            <div id="analysisBody"><p class="muted">Add your measurements in Profile (or take a photo + log weight) and we'll estimate your body composition, calorie target, and exactly which muscles to prioritise.</p></div>
+          </div>
+          <div class="card">
+            <div class="card-head"><h3>🔀 Before / After</h3></div>
+            <div class="compare-wrap" id="compareWrap">
+              <p class="muted" id="compareEmpty">Take 2+ check-ins to unlock the comparison slider.</p>
+              <div class="compare hidden" id="compareBox">
+                <img id="compareAfter" alt="After">
+                <div class="compare-before" id="compareBeforeWrap"><img id="compareBefore" alt="Before"></div>
+                <input type="range" id="compareRange" min="0" max="100" value="50">
+                <span class="compare-label left" id="compareBeforeLabel"></span>
+                <span class="compare-label right" id="compareAfterLabel"></span>
+              </div>
+              <div class="compare-selects hidden" id="compareSelects">
+                <select id="compareBeforeSel"></select><span>→</span><select id="compareAfterSel"></select>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h3>🗓️ Your transformation timeline</h3><span class="badge" id="timelineCount"></span></div>
+        <div class="timeline" id="timeline"><p class="muted">No check-ins yet. Your first photo starts the story.</p></div>
+      </div>
+    </section>
+
+    <!-- PLAN -->
+    <section id="view-plan" class="view hidden">
+      <div class="dash-head">
+        <div><h1 class="view-title">🏋️ My Plan</h1><p class="view-sub" id="planSub"></p></div>
+        <button class="btn-dark" onclick="regeneratePlan()">↻ Regenerate</button>
+      </div>
+      <div class="week-strip" id="weekStrip"></div>
+      <div id="planDays"></div>
+
+      <div class="card">
+        <div class="card-head"><h3>📚 Exercise library</h3></div>
+        <div class="lib-controls">
+          <input type="search" id="libSearch" placeholder="🔍 Search exercises…">
+          <select id="libMuscle"><option value="">All muscles</option></select>
+          <select id="libEquip"><option value="">All equipment</option><option value="gym">Gym</option><option value="dumbbells">Dumbbells</option><option value="bodyweight">Bodyweight</option></select>
+        </div>
+        <div class="lib-grid" id="libGrid"></div>
+      </div>
+    </section>
+
+    <!-- PROGRESS -->
+    <section id="view-progress" class="view hidden">
+      <h1 class="view-title">📈 Progress</h1>
+      <p class="view-sub">Proof that it's working. Log weight &amp; measurements weekly — watch the lines move.</p>
+
+      <div class="grid2">
+        <div class="card">
+          <div class="card-head"><h3>⚖️ Weight</h3><button class="link" onclick="openLogModal('weight')">+ Log</button></div>
+          <canvas id="weightChart" height="180"></canvas>
+          <div id="weightStats" class="chart-stats"></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h3>📏 Measurements</h3><button class="link" onclick="openLogModal('measure')">+ Log</button></div>
+          <canvas id="measureChart" height="180"></canvas>
+          <div id="measureStats" class="chart-stats"></div>
+        </div>
+      </div>
+
+      <div class="grid2">
+        <div class="card">
+          <div class="card-head"><h3>🏆 Personal records</h3></div>
+          <div id="prList"><p class="muted">Complete workouts and log heavy sets — your PRs will appear here.</p></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h3>📅 Consistency</h3></div>
+          <div id="consistency"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h3>📋 Measurement history</h3></div>
+        <div class="table-wrap"><table id="measureTable"><thead><tr><th>Date</th><th>Weight</th><th>Chest</th><th>Waist</th><th>Arms</th><th>Thighs</th><th>Hips</th><th></th></tr></thead><tbody></tbody></table></div>
+      </div>
+    </section>
+
+    <!-- PROFILE -->
+    <section id="view-profile" class="view hidden">
+      <h1 class="view-title">👤 Profile &amp; Goals</h1>
+      <div class="grid2">
+        <div class="card">
+          <div class="card-head"><h3>Your details</h3></div>
+          <label class="field"><span>Name</span><input id="pfName" type="text"></label>
+          <div class="row2">
+            <label class="field"><span>Age</span><input id="pfAge" type="number"></label>
+            <label class="field"><span>Height (cm)</span><input id="pfHeight" type="number"></label>
+          </div>
+          <label class="field"><span>Goal</span>
+            <select id="pfGoal"><option value="muscle">Build Muscle</option><option value="fatloss">Lose Fat</option><option value="strength">Get Strong</option><option value="tone">Tone Up</option></select>
+          </label>
+          <div class="row2">
+            <label class="field"><span>Level</span><select id="pfLevel"><option value="beginner">Beginner</option><option value="intermediate">Intermediate</option><option value="advanced">Advanced</option></select></label>
+            <label class="field"><span>Equipment</span><select id="pfEquip"><option value="gym">Full Gym</option><option value="dumbbells">Dumbbells</option><option value="bodyweight">Bodyweight</option></select></label>
+          </div>
+          <label class="field"><span>Days / week</span><select id="pfDays"><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label>
+          <label class="field"><span>Focus muscles</span><div class="chip-wrap" id="pfFocus"></div></label>
+          <button class="btn-primary" onclick="saveProfile()">Save &amp; rebuild plan ✓</button>
+        </div>
+        <div>
+          <div class="card" id="accountCard"></div>
+          <div class="card">
+            <div class="card-head"><h3>⚡ Quick log</h3></div>
+            <div class="quick-log">
+              <button onclick="openLogModal('weight')">⚖️ Log weight</button>
+              <button onclick="openLogModal('measure')">📏 Log measurements</button>
+              <button onclick="showView('photo')">📸 New photo</button>
+            </div>
+            <p class="muted small">Tip: log weight + measurements every Monday morning. Photos every 2 weeks.</p>
+          </div>
+          <div class="card danger">
+            <div class="card-head"><h3>Data</h3></div>
+            <button class="btn-ghost" onclick="loadDemo()">✨ Load demo data</button>
+            <button class="btn-ghost" onclick="exportData()">⬇️ Export my data (JSON)</button>
+            <button class="btn-ghost danger-btn" onclick="clearAll()">🗑️ Clear all my data</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <nav class="bottom-nav">
+    <button data-view="dashboard" class="on" onclick="showView('dashboard')"><span>🏠</span>Today</button>
+    <button data-view="photo" onclick="showView('photo')"><span>📸</span>Photo</button>
+    <button data-view="plan" onclick="showView('plan')"><span>🏋️</span>Plan</button>
+    <button data-view="progress" onclick="showView('progress')"><span>📈</span>Progress</button>
+    <button data-view="profile" onclick="showView('profile')"><span>👤</span>Profile</button>
+  </nav>
+</div>
+
+<!-- WORKOUT MODAL -->
+<div id="workoutModal" class="modal hidden">
+  <div class="modal-card workout-card">
+    <div class="modal-head"><div><h2 id="wmTitle"></h2><p class="muted small" id="wmSub"></p></div><button class="x" onclick="closeWorkout()">✕</button></div>
+    <div class="wm-progress"><div id="wmBar"></div></div>
+    <div id="wmExercises"></div>
+    <div class="wm-foot">
+      <button class="btn-ghost" onclick="closeWorkout()">Save &amp; exit</button>
+      <button class="btn-primary" id="wmFinish" onclick="finishWorkout()">Finish workout 🎉</button>
+    </div>
+  </div>
+</div>
+
+<!-- LOG MODAL -->
+<div id="logModal" class="modal hidden">
+  <div class="modal-card">
+    <div class="modal-head"><h2 id="logTitle">Log</h2><button class="x" onclick="closeLogModal()">✕</button></div>
+    <div id="logBody"></div>
+    <button class="btn-primary" onclick="saveLog()">Save ✓</button>
+  </div>
+</div>
+
+<!-- CAMERA MODAL -->
+<div id="cameraModal" class="modal hidden">
+  <div class="modal-card">
+    <div class="modal-head"><h2>📷 Camera</h2><button class="x" onclick="closeCamera()">✕</button></div>
+    <video id="camVideo" autoplay playsinline></video>
+    <canvas id="camCanvas" class="hidden"></canvas>
+    <button class="btn-primary" onclick="capturePhoto()">Capture 📸</button>
+  </div>
+</div>
+
+<!-- REST TIMER -->
+<div id="restTimer" class="rest-timer hidden"><b id="restTime">0:00</b><span>Rest</span><button onclick="skipRest()">Skip</button></div>
+<div id="toast" class="toast hidden"></div>
+<div id="confetti" class="confetti hidden"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
