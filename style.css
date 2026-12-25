@@ -257,6 +257,30 @@ canvas{width:100%;display:block}
 .sync-pill.off{border-color:#5A2626;background:#2A1414}
 .sync-pill.ok{border-color:#3A4A14;background:#1C2410}
 
+/* Google + magic + verify */
+.google-btn{width:100%;background:#fff;color:#111;font-weight:700;border-radius:14px;padding:12px;display:flex;align-items:center;justify-content:center;gap:10px;font-size:.95rem;margin-top:4px;transition:.2s}
+.google-btn:hover{background:#e8e8e8}
+.magic-link{display:block;width:100%;margin-top:10px;color:var(--muted);font-size:.85rem;text-decoration:underline}
+.magic-link:hover{color:var(--lime)}
+.verify-panel{text-align:center;padding:6px 0 2px}
+.verify-panel .vp-icon{font-size:2.4rem}
+.verify-panel b{display:block;margin:8px 0 6px;font-size:1.1rem}
+.verify-panel p{color:var(--muted);font-size:.88rem;line-height:1.55;margin-bottom:14px}
+.verify-panel p span{color:var(--lime);font-weight:600}
+.vp-row{display:flex;gap:16px;justify-content:center;margin-top:14px}
+.vp-row button{color:var(--muted);text-decoration:underline;font-size:.85rem}
+.vp-row button:hover{color:var(--lime)}
+
+/* Exercise illustrations */
+.ex-thumb{width:46px;height:46px;border-radius:10px;object-fit:cover;border:1px solid var(--line);flex-shrink:0;background:var(--bg2)}
+.lib-img{width:100%;height:120px;object-fit:cover;border-radius:10px;margin-bottom:10px;background:var(--bg2)}
+.wm-img{width:100%;max-height:160px;object-fit:cover;object-position:top;border-radius:12px;margin-bottom:10px;background:var(--bg2)}
+.ex-link{cursor:pointer}
+.ex-link:hover{color:var(--lime)}
+.exm-img-wrap{background:var(--bg2);border:1px solid var(--line);border-radius:14px;margin-bottom:12px;min-height:220px;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.exm-img-wrap img{width:100%;display:block}
+.exm-cue{margin:12px 0;line-height:1.6}
+
 @media(min-width:900px){
   .modal{align-items:center;padding:20px}
   .modal-card{border-radius:24px}
