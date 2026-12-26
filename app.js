@@ -749,12 +749,18 @@ async function handlePhotoFile(dataUrl){
   $('photoEmpty').classList.add('hidden'); $('photoGuide').classList.remove('hidden');
   $('savePhotoBtn').classList.remove('hidden');
 }
-$('photoInput').addEventListener('change', e=>{
-  const f=e.target.files[0]; if(!f) return;
-  const r=new FileReader();
-  r.onload=()=>handlePhotoFile(r.result);
-  r.readAsDataURL(f);
-});
+function wirePhotoInput(id){
+  const el=$(id); if(!el) return;
+  el.addEventListener('change', e=>{
+    const f=e.target.files[0]; if(!f) return;
+    const r=new FileReader();
+    r.onload=()=>handlePhotoFile(r.result);
+    r.readAsDataURL(f);
+    e.target.value=''; // allow re-selecting the same photo later
+  });
+}
+wirePhotoInput('photoInput');
+wirePhotoInput('galleryInput');
 async function savePhoto(){
   if(!pendingPhoto){ toast('Take or upload a photo first'); return; }
   const lastM=[...state.measures].sort((a,b)=>b.date.localeCompare(a.date))[0];
