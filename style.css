@@ -280,6 +280,7 @@ canvas{width:100%;display:block}
 .coach-tip{margin-top:12px;background:rgba(200,245,66,.08);border:1px solid #3A4A14;border-radius:12px;padding:11px 13px;font-size:.86rem;line-height:1.5}
 .last-perf{font-size:.78rem;color:var(--lime);background:rgba(200,245,66,.06);border-radius:8px;padding:6px 10px;margin-bottom:10px}
 .last-perf b{color:var(--text)}
+.coach-upgrade{margin-top:12px;background:#1C2410;border:1px solid var(--lime);border-radius:14px;padding:14px;font-size:.9rem;line-height:1.6}
 
 /* Exercise illustrations */
 .ex-thumb{width:46px;height:46px;border-radius:10px;object-fit:cover;border:1px solid var(--line);flex-shrink:0;background:var(--bg2)}
