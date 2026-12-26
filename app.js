@@ -136,6 +136,65 @@ function resolveSplit(p){
   return SPLITS[p.days] || SPLITS[4];
 }
 
+/* ================= PROGRESSION ENGINE (monthly program cycles) ================= */
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+/* Ordered easiest → hardest. Exercises in a chain upgrade/downgrade by PERFORMANCE, never random-swapped. */
+const PROGRESSION_CHAINS = [
+  ['Wall Push-Up','Kneeling Push-Up','Wide Push-Up','Push-Ups','Decline Push-Ups','Archer Push-Ups','Pseudo Planche Push-Up'],
+  ['Wall Slides','Wall Angels','Pike Push-Ups','Handstand Hold','Wall Handstand Push-Up'],
+  ['Bodyweight Squat','Squat Pulse','Cossack Squat','Assisted Pistol Squat','Shrimp Squat'],
+  ['Walking Lunges','Curtsy Lunge','Bulgarian Split Squat'],
+  ['Frog Pump','Glute Bridge','Single-Leg Glute Bridge'],
+  ['Sliding Leg Curl','Nordic Curl Negative'],
+  ['Floor Y-T-W Raise','Towel Door Row','Australian Row','Chin-Ups','Wide-Grip Pull-Ups','Muscle-Up Progression'],
+  ['Bird Dog','Dead Bug','Flutter Kicks','Reverse Crunch','Russian Twists','V-Ups','Dragon Flag'],
+  ['Plank','Side Plank','Side Plank Dips','Hollow Body Hold','L-Sit'],
+  ['Bench Dips','Diamond Push-Ups'],
+  ['Wall Sit','Jump Squat'],
+];
+function chainInfo(name){
+  for(const chain of PROGRESSION_CHAINS){ const i=chain.indexOf(name); if(i>=0) return {chain, i}; }
+  return null;
+}
+function equipAllowed(e, equip){
+  if(equip==='gym') return true;
+  if(equip==='dumbbells') return e.equip==='dumbbells'||e.equip==='bodyweight';
+  if(equip==='calisthenics') return e.equip==='calisthenics'||e.equip==='bodyweight';
+  return e.equip==='bodyweight'||e.equip===equip;
+}
+function monthCycle(p){
+  if(!p) return {cycle:0, weekInCycle:0, isDeload:false};
+  const start = p.programStart ? new Date(p.programStart+'T12:00:00') : (p.createdAt? new Date(p.createdAt+'T12:00:00') : new Date());
+  const days = Math.max(0, Math.floor((Date.now()-start.getTime())/864e5));
+  const cycle = Math.floor(days/28);
+  const weekInCycle = Math.min(3, Math.floor((days%28)/7));
+  return {cycle, weekInCycle, isDeload: weekInCycle===3};
+}
+/* Deload week: -1 set (min 2) and -30% hold time — where adaptation actually happens */
+function cycleAdj(e, p){
+  if(!monthCycle(p).isDeload) return e;
+  return {...e, sets:Math.max(2, e.sets-1), timeMin:e.timeMin?Math.max(10,Math.round(e.timeMin*0.7)):null, timeMax:e.timeMin?Math.max(15,Math.round(e.timeMax*0.7)):null};
+}
+function perfFor(name, sinceDays=21){
+  const since=new Date(Date.now()-sinceDays*864e5).toISOString().slice(0,10);
+  const hits=[];
+  [...state.workouts].filter(w=>w.date>=since).sort((a,b)=>a.date.localeCompare(b.date)).forEach(w=>{
+    const d=(w.detail||[]).find(x=>x.name===name);
+    if(d&&d.log&&d.log.length) hits.push(Math.max(...d.log.map(s=>+s.r||0)));
+  });
+  return hits;
+}
+function evalChainStep(name, target){ /* +1 promote, -1 demote, 0 stay */
+  const ci=chainInfo(name); if(!ci || target==null) return 0;
+  const hits=perfFor(name); if(hits.length<2) return 0;
+  const recent=hits.slice(-3);
+  const top = target.timeMax!=null ? target.timeMax : target.repsMax;
+  const bottom = target.repsMin||0;
+  if(recent.filter(h=>h>=top).length>=2 && ci.i<ci.chain.length-1) return 1;
+  if(recent.filter(h=>h<bottom).length>=2 && ci.i>0) return -1;
+  return 0;
+}
+
 /* ================= STATE ================= */
 const LS = {profile:'pulse_profile_v1',photos:'pulse_photos_v1',logs:'pulse_logs_v1',measures:'pulse_measures_v1',plan:'pulse_plan_v1',workouts:'pulse_workouts_v1',offline:'pulse_offline_mode'};
 let state = {profile:null, photos:[], logs:[], measures:[], plan:null, workouts:[]};
@@ -179,7 +238,7 @@ const cloudReady = () => !!(client && user);
 
 async function upsertProfileRow(){
   const p=state.profile; if(!p||!cloudReady()) return;
-  await client.from('profiles').upsert({user_id:user.id,name:p.name,age:p.age,sex:p.sex,goal:p.goal,focus:p.focus,level:p.level,equip:p.equip,days:p.days,split_pref:p.splitPref||'auto',height:p.height,weight:p.weight,waist:p.waist,chest:p.chest,updated_at:new Date().toISOString()});
+  await client.from('profiles').upsert({user_id:user.id,name:p.name,age:p.age,sex:p.sex,goal:p.goal,focus:p.focus,level:p.level,equip:p.equip,days:p.days,split_pref:p.splitPref||'auto',program_start:p.programStart||todayStr(),last_cycle:p.lastCycle||0,height:p.height,weight:p.weight,waist:p.waist,chest:p.chest,updated_at:new Date().toISOString()});
 }
 async function upsertPlanRow(){
   if(!cloudReady()) return;
@@ -229,7 +288,7 @@ async function loadFromCloud(){
   if(prof.data){
     state.profile = {name:prof.data.name||'Athlete',age:prof.data.age||28,sex:prof.data.sex||'male',goal:prof.data.goal||'muscle',
       focus:Array.isArray(prof.data.focus)?prof.data.focus:['Chest','Back','Legs'],level:prof.data.level||'beginner',equip:prof.data.equip||'gym',
-      days:prof.data.days||4,splitPref:prof.data.split_pref||'auto',height:prof.data.height,weight:prof.data.weight,waist:prof.data.waist,chest:prof.data.chest,createdAt:todayStr()};
+      days:prof.data.days||4,splitPref:prof.data.split_pref||'auto',programStart:prof.data.program_start||prof.data.created_at?.slice(0,10)||todayStr(),lastCycle:prof.data.last_cycle||0,height:prof.data.height,weight:prof.data.weight,waist:prof.data.waist,chest:prof.data.chest,createdAt:todayStr()};
   }
   state.photos = (pho.data||[]).map(r=>({id:r.id,date:r.date,dataUrl:r.data_url,weight:r.weight,note:r.note||''}));
   state.measures = (mea.data||[]).map(r=>({id:r.date,date:r.date,weight:r.weight,chest:r.chest,waist:r.waist,arms:r.arms,thighs:r.thighs,hips:r.hips}));
@@ -439,6 +498,7 @@ async function finishOnboarding(skip){
     age: num('obAge')||28, sex: ob.sex, goal: ob.goal, focus:[...ob.focus],
     level: ob.level, equip: ob.equip, days: +ob.days, splitPref: ob.split||'auto',
     height: num('obHeight'), weight: num('obWeight'), waist: num('obWaist'), chest: num('obChest'),
+    programStart: todayStr(), lastCycle: 0,
     createdAt: todayStr(),
   };
   if(state.profile.weight) state.measures.push({id:todayStr(),date:todayStr(),weight:state.profile.weight,chest:state.profile.chest,waist:state.profile.waist,arms:null,thighs:null,hips:null});
@@ -451,39 +511,99 @@ async function finishOnboarding(skip){
 function segVal(id){ const b=$(id).querySelector('button.on'); return b?b.dataset.v:null; }
 
 /* ================= PLAN GENERATOR ================= */
-function pickExercises(muscles, equip, count, used){
-  const inPool = e => {
-    if(equip==='gym') return true;
-    if(equip==='dumbbells') return e.equip==='dumbbells'||e.equip==='bodyweight';
-    if(equip==='calisthenics') return e.equip==='calisthenics'||e.equip==='bodyweight';
-    return e.equip==='bodyweight'||e.equip===equip;
-  };
+function pickExercises(muscles, equip, count, used, opts={}){
+  const inPool = e => equipAllowed(e, equip);
   const pool = EXERCISES.filter(e=>muscles.includes(e.muscle) && inPool(e));
-  const sorted = pool.sort((a,b)=> (a.equip===equip?-1:0)-(b.equip===equip?-1:0));
+  const rng = opts.rng || (()=>0); // deterministic by default; Math.random when shuffling
+  const avoid = opts.avoid || new Set();
+  const sorted = pool.slice().sort((a,b)=> (a.equip===equip?-1:0)-(b.equip===equip?-1:0));
   const out=[]; const seen=new Set(used||[]);
-  for(const e of sorted){ if(out.length>=count) break; if(!seen.has(e.name)){ out.push(e); seen.add(e.name);} }
+  // pass 1: prefer fresh exercises not in the previous program (monthly variety), respecting equip order
+  for(const pass of [0,1,2]){
+    for(const e of sorted){
+      if(out.length>=count) break;
+      if(seen.has(e.name)) continue;
+      if(pass===0 && (avoid.has(e.name) || e.equip!==equip && equip!=='gym')) continue;
+      if(pass===1 && avoid.has(e.name)) continue;
+      if(pass===2 && rng()>=0.85) continue;
+      out.push(e); seen.add(e.name);
+    }
+    if(out.length>=count) break;
+  }
   if(out.length<count) for(const e of EXERCISES){ if(out.length>=count) break; if(!seen.has(e.name)){ out.push(e); seen.add(e.name);} }
   return out;
 }
-function generatePlan(p){
+function generatePlan(p, opts={}){
   const split = resolveSplit(p);
   const g = GOAL_INFO[p.goal];
-  const [sets, repsMin, repsMax] = g.sets[p.level];
+  const [setsBase, repsMinBase, repsMaxBase] = g.sets[p.level];
+  const mc = monthCycle(p);
+  const cycle = opts.cycle ?? mc.cycle;
+  const rest = Math.max(45, g.rest - cycle*10); // density progression: rest drops 10s per month
+  const sets = mc.isDeload && !opts.skipDeload ? Math.max(2, setsBase-1) : setsBase;
   const used=[];
+  const rng = opts.rng || (()=>0);
+  const avoid = opts.avoid || new Set();
   return split.map((title,i)=>{
     const muscles = SPLIT_MUSCLES[title] || ['Full Body'];
     const ordered = [...p.focus.filter(f=>muscles.includes(f)), ...muscles.filter(m=>!p.focus.includes(m))];
-    const exs = pickExercises(ordered, p.equip, p.days>=5?5:6, used);
+    const exs = pickExercises(ordered, p.equip, p.days>=5?5:6, used, {rng, avoid});
     exs.forEach(e=>used.push(e.name));
     return {
       id:'d'+i, title, dayLabel:['Mon','Tue','Wed','Thu','Fri','Sat','Sun'][i]||'Day '+(i+1),
       focus: ordered.slice(0,3).join(' · '),
-      exercises: exs.map(e=>({name:e.name,muscle:e.muscle,equip:e.equip,cue:e.cue,sets,repsMin:e.iso?null:repsMin,repsMax:e.iso?null:repsMax,
-        timeMin:e.iso?e.tMin:null,timeMax:e.iso?e.tMax:null,rest:e.iso?Math.min(g.rest,60):g.rest})),
+      exercises: exs.map(e=>({name:e.name,muscle:e.muscle,equip:e.equip,cue:e.cue,sets,repsMin:e.iso?null:repsMinBase,repsMax:e.iso?null:repsMaxBase,
+        timeMin:e.iso?e.tMin:null,timeMax:e.iso?e.tMax:null,rest:e.iso?Math.min(rest,60):rest})),
     };
   });
 }
-async function regeneratePlan(){ if(!state.profile) return; state.plan = generatePlan(state.profile); saveAll(); renderPlan(); renderDashboard(); toast('↻ New plan generated for your goal'); await syncAll(); }
+/* Monthly program check: on a new 28-day cycle, promote/demote chained exercises
+   by performance, swap ~30% of non-chained exercises for fresh stimulus. */
+async function checkProgramCycle(){
+  const p=state.profile; if(!p||!state.plan) return;
+  if(!p.programStart){ p.programStart=p.createdAt||todayStr(); p.lastCycle=p.lastCycle||0; saveAll(); }
+  const mc=monthCycle(p);
+  if(mc.cycle <= (p.lastCycle||0)) return;
+  const promotions=[], demotions=[];
+  const repl={};
+  state.plan.forEach(d=>d.exercises.forEach(e=>{
+    if(repl[e.name]!==undefined) return;
+    const verdict=evalChainStep(e.name, e);
+    if(verdict!==0){
+      const ci=chainInfo(e.name);
+      const nextName=ci.chain[ci.i+verdict];
+      const next=EXBYNAME[nextName];
+      if(next && equipAllowed(next, p.equip) && nextName!==e.name){
+        repl[e.name]=next;
+        (verdict===1?promotions:demotions).push({from:e.name,to:nextName});
+        return;
+      }
+    }
+    // monthly variety for non-chained exercises (~30%)
+    if(!chainInfo(e.name) && mulberry32(mc.cycle*7919 + e.name.length*131)()<0.3){
+      const inPlan=new Set(state.plan.flatMap(dd=>dd.exercises.map(x=>x.name)));
+      const alts=EXERCISES.filter(x=>x.muscle===e.muscle && x.name!==e.name && !inPlan.has(x.name) && equipAllowed(x,p.equip) && !chainInfo(x.name));
+      if(alts.length){ const pick=alts[Math.floor(Math.random()*alts.length)]; repl[e.name]=pick; }
+    }
+  }));
+  if(Object.keys(repl).length){
+    state.plan=state.plan.map(d=>({...d, exercises:d.exercises.map(e=> repl[e.name]? {...e, name:repl[e.name].name, cue:repl[e.name].cue, equip:repl[e.name].equip, muscle:repl[e.name].muscle} : e)}));
+  }
+  p.lastCycle=mc.cycle;
+  saveAll();
+  state.coachUpgrade={month:mc.cycle+1, promotions, demotions, varied:Object.keys(repl).length};
+  renderAll(); toast(`🎉 Coach Pulse upgraded your program — Month ${mc.cycle+1}!`);
+  await syncAll();
+}
+async function regeneratePlan(){
+  if(!state.profile) return;
+  const p=state.profile;
+  const prevNames=new Set((state.plan||[]).flatMap(d=>d.exercises.map(e=>e.name)));
+  p.programStart=todayStr(); p.lastCycle=0; // fresh cycle with the new program
+  state.plan=generatePlan(p, {rng:Math.random, avoid:prevNames});
+  saveAll(); renderAll(); toast('↻ Fresh program generated — new exercise mix, month 1 restarts');
+  await syncAll();
+}
 
 /* ================= COACH PULSE (personal trainer) ================= */
 function lastPerf(name){
@@ -497,6 +617,7 @@ function lastPerf(name){
 function renderCoach(){
   const p=state.profile; const el=$('coachCard'); if(!p||!el) return;
   const plan=state.plan||[];
+  const mc=monthCycle(p);
   const weekAgo=new Date(Date.now()-7*864e5).toISOString().slice(0,10);
   const thisWeek=state.workouts.filter(w=>w.date>=weekAgo).length;
   const last=state.workouts.length?[...state.workouts].sort((a,b)=>b.date.localeCompare(a.date))[0]:null;
@@ -509,9 +630,16 @@ function renderCoach(){
   else if(daysSince===1) msg=`You're ${thisWeek}/${p.days} sessions into the week. Today's mission: <b>${esc(next?next.title:'training')}</b>. Goal: beat last time by 1 rep on every push.`;
   else if(daysSince<=3) msg=`Rest is part of the plan — today we train: <b>${esc(next?next.title:'your session')}</b>. Slow, controlled negatives. That's where strength is built.`;
   else msg=`${daysSince} days off — no guilt. We restart now, perfect form on every rep: <b>${esc(next?next.title:'your plan')}</b>.`;
+  if(mc.isDeload) msg=`🛌 <b>Deload week</b> (Week 4 of your cycle) — I've cut your sets and hold times ~30%. Move, don't grind. This week is when your body turns work into gains. Next month I'm promoting your strongest exercises.`;
   const cue = next?next.exercises[Math.floor(Date.now()/864e5)%next.exercises.length]:null;
   const cueHtml = cue?`<div class="coach-tip">💡 <b>Form cue of the day — ${esc(cue.name)}:</b> ${esc(cue.cue)}</div>`:'';
-  el.innerHTML=`<div class="card coach-card"><div class="coach-head"><div class="coach-avatar">🧑‍🏫</div><div><b class="coach-name">COACH PULSE</b><br><small class="muted">Your personal trainer</small></div><span class="badge" style="margin-left:auto">🔥 ${thisWeek}/${p.days} this week</span></div><p class="coach-msg">${msg}</p>${cueHtml}<p class="muted small" style="margin-top:12px">${thisWeek>=p.days?'Target smashed this week — I\'m raising the bar next week 📈':`${p.days-thisWeek} more session${p.days-thisWeek===1?'':'s'} to hit your weekly target — schedule ${p.days-thisWeek===1?'it':'them'} today.`}</p></div>`;
+  let upgradeHtml='';
+  if(state.coachUpgrade){
+    const u=state.coachUpgrade;
+    upgradeHtml=`<div class="coach-upgrade">🎉 <b>PROGRAM UPGRADED — Month ${u.month}</b><br>${u.promotions.length?`⬆️ Promoted: <b>${u.promotions.map(x=>esc(x.from)+' → '+esc(x.to)).join(', ')}</b><br>`:''}${u.varied?`🔄 ${u.varied} exercise${u.varied===1?'':'s'} rotated for fresh stimulus<br>`:''}<span class="muted small">Rest times reduced 10s · this month harder than last.</span></div>`;
+    if(!u.promotions.length && !u.varied) upgradeHtml='';
+  }
+  el.innerHTML=`<div class="card coach-card"><div class="coach-head"><div class="coach-avatar">🧑‍🏫</div><div><b class="coach-name">COACH PULSE</b><br><small class="muted">Your personal trainer · Month ${mc.cycle+1}, Week ${mc.weekInCycle+1}/4${mc.isDeload?' · deload':''}</small></div><span class="badge" style="margin-left:auto">🔥 ${thisWeek}/${p.days} this week</span></div><p class="coach-msg">${msg}</p>${upgradeHtml}${cueHtml}<p class="muted small" style="margin-top:12px">${thisWeek>=p.days?'Target smashed this week — I\'m raising the bar next week 📈':`${p.days-thisWeek} more session${p.days-thisWeek===1?'':'s'} to hit your weekly target — schedule ${p.days-thisWeek===1?'it':'them'} today.`}</p></div>`;
 }
 function renderWeeklyReview(){
   const p=state.profile; const el=$('weeklyReview'); if(!p||!el) return;
@@ -621,12 +749,18 @@ async function handlePhotoFile(dataUrl){
   $('photoEmpty').classList.add('hidden'); $('photoGuide').classList.remove('hidden');
   $('savePhotoBtn').classList.remove('hidden');
 }
-$('photoInput').addEventListener('change', e=>{
-  const f=e.target.files[0]; if(!f) return;
-  const r=new FileReader();
-  r.onload=()=>handlePhotoFile(r.result);
-  r.readAsDataURL(f);
-});
+function wirePhotoInput(id){
+  const el=$(id); if(!el) return;
+  el.addEventListener('change', e=>{
+    const f=e.target.files[0]; if(!f) return;
+    const r=new FileReader();
+    r.onload=()=>handlePhotoFile(r.result);
+    r.readAsDataURL(f);
+    e.target.value=''; // allow re-selecting the same photo later
+  });
+}
+wirePhotoInput('photoInput');
+wirePhotoInput('galleryInput');
 async function savePhoto(){
   if(!pendingPhoto){ toast('Take or upload a photo first'); return; }
   const lastM=[...state.measures].sort((a,b)=>b.date.localeCompare(a.date))[0];
@@ -733,15 +867,17 @@ function openExDetail(name){
   const g = GOAL_INFO[state.profile?.goal||'muscle'].sets[state.profile?.level||'beginner'];
   const rest = GOAL_INFO[state.profile?.goal||'muscle'].rest;
   const bw = e.equip!=='gym'&&e.equip!=='dumbbells';
+  const ci = chainInfo(e.name);
   const target = e.iso ? `${g[0]} sets × ${e.tMin}–${e.tMax} seconds · Rest ${rest}s` : `${g[0]} sets × ${g[1]}–${g[2]} reps · Rest ${rest}s`;
   const prog = bw ? ' · No weights? Progress by adding reps, slowing the tempo, or harder variations.' : ' · Add load when you hit top reps easily.';
-  $('exmTarget').textContent = `Suggested target: ${target}${prog}`;
+  $('exmTarget').textContent = `Suggested target: ${target}${prog}${ci?` · Progression level ${ci.i+1}/${ci.chain.length} (upgrades monthly by performance)`:''}`;
   $('exModal').classList.remove('hidden');
 }
 function closeExModal(){ stopAnims(); $('exModal').classList.add('hidden'); }
 function renderPlan(){
   const p=state.profile, plan=state.plan||[];
-  $('planSub').textContent = p ? `${GOAL_INFO[p.goal].label} · ${p.level} · ${EQ_LABELS[p.equip]||p.equip} · ${p.days} days/week` : '';
+  const mc=monthCycle(p);
+  $('planSub').textContent = p ? `${GOAL_INFO[p.goal].label} · ${p.level} · ${EQ_LABELS[p.equip]||p.equip} · ${p.days} days/week · Month ${mc.cycle+1}, Week ${mc.weekInCycle+1}/4${mc.isDeload?' · 🛌 Deload':''}` : '';
   const weekAgo=new Date(Date.now()-7*864e5).toISOString().slice(0,10);
   $('weekStrip').innerHTML = plan.map(dd=>{
     const done=state.workouts.some(w=>w.planDayId===dd.id && w.date>=weekAgo);
@@ -751,12 +887,14 @@ function renderPlan(){
     <div class="plan-day" id="pd-${dd.id}">
       <div class="plan-day-head"><div><span class="badge">${dd.dayLabel}</span><h3 style="margin-top:8px">${esc(dd.title)}</h3><p class="muted small">${esc(dd.focus)}</p></div>
       <button class="btn-primary" onclick="startWorkout('${dd.id}')">Start →</button></div>
-      ${dd.exercises.map((e,i)=>`
+      ${dd.exercises.map((e,i)=>{
+        const ce=cycleAdj(e,p);
+        return `
         <div class="ex-row">${exImg(e.name,'ex-thumb')}<span class="ex-num">${i+1}</span>
-          <div class="ex-info"><b class="ex-link" onclick="openExDetail('${esc(e.name)}')">${esc(e.name)} ›</b><small>${esc(e.cue)} · ${e.muscle} · ${EQ_LABELS[e.equip]||e.equip}</small></div>
-          <div class="ex-sets"><b>${fmtTarget(e)}</b><small>rest ${e.rest}s</small></div>
+          <div class="ex-info"><b class="ex-link" onclick="openExDetail('${esc(e.name)}')">${esc(e.name)} ›</b><small>${esc(e.cue)} · ${e.muscle} · ${EQ_LABELS[e.equip]||e.equip}${chainInfo(e.name)?' · 📈 lvl '+(chainInfo(e.name).i+1):''}</small></div>
+          <div class="ex-sets"><b>${fmtTarget(ce)}</b><small>rest ${ce.rest}s${ce!==e?' · deload':''}</small></div>
           <button class="swap-btn" onclick="swapExercise('${dd.id}',${i})">⇄ Swap</button>
-        </div>`).join('')}
+        </div>`;}).join('')}
     </div>`).join('');
   renderLibrary();
 }
@@ -791,7 +929,7 @@ function coachLine(e){
 }
 function startWorkout(dayId){
   const day=state.plan.find(dd=>dd.id===dayId); if(!day) return;
-  currentWorkout={dayId, title:day.title, exercises:day.exercises.map(e=>({...e, log:Array.from({length:e.sets},()=>({weight:'',reps:'',done:false}))}))};
+  currentWorkout={dayId, title:day.title, exercises:day.exercises.map(e0=>{ const e=cycleAdj(e0,state.profile); return {...e, log:Array.from({length:e.sets},()=>({weight:'',reps:'',done:false}))}; })};
   $('wmTitle').textContent=day.title; $('wmSub').textContent=day.focus+' · tap ✓ after each set';
   renderWorkoutModal(); $('workoutModal').classList.remove('hidden');
 }
@@ -972,10 +1110,12 @@ function renderProfile(){
 }
 async function saveProfile(){
   const p=state.profile;
+  const changed = p.goal!==$('pfGoal').value || p.level!==$('pfLevel').value || p.equip!==$('pfEquip').value || p.days!==+$('pfDays').value || (p.splitPref&&$('pfSplit')&&p.splitPref!==$('pfSplit').value);
   p.name=$('pfName').value.trim()||p.name; p.age=+$('pfAge').value||p.age; p.height=+$('pfHeight').value||p.height;
   p.goal=$('pfGoal').value; p.level=$('pfLevel').value; p.equip=$('pfEquip').value; p.days=+$('pfDays').value;
   if($('pfSplit')) p.splitPref=$('pfSplit').value;
-  state.plan=generatePlan(p); saveAll(); renderAll(); toast('✓ Profile saved — plan rebuilt for your new goal');
+  if(changed){ p.programStart=todayStr(); p.lastCycle=0; } // changed goal/level/equipment = brand new program
+  state.plan=generatePlan(p); saveAll(); renderAll(); toast(changed?'✓ Profile saved — brand-new program started (Month 1)':'✓ Profile saved — plan rebuilt for your new goal');
   await syncAll();
 }
 async function clearAll(){
@@ -1021,7 +1161,7 @@ function showView(name){
   if(name==='plan') renderPlan();
   if(name==='profile') renderProfile();
 }
-function renderAll(){ renderDashboard(); renderPhoto(); renderPlan(); renderProgress(); renderProfile(); }
+function renderAll(){ renderDashboard(); renderPhoto(); renderPlan(); renderProgress(); renderProfile(); checkProgramCycle(); }
 
 function initOnboardingWidgets(){
   segInit('obSex','sex'); segInit('obGoal','goal'); segInit('obLevel','level'); segInit('obEquip','equip'); segInit('obDays','days'); segInit('obSplit','split');
