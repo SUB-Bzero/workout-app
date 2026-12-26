@@ -524,8 +524,8 @@ function renderDashboard(){
     </div>`;
   }
   $('focusList').innerHTML = p.focus.map((m,i)=>`
-    <div class="focus-item"><div><b>${FOCUS_LABELS[m]||m}</b><br><small>${i===0?'Top priority — train first each week':i===1?'Secondary focus':'Maintenance + growth'}</small></div>
-    <div class="focus-bar"><i style="width:${92-i*14}%"></i></div></div>`).join('');
+    <div class="focus-item"><div><b>${FOCUS_LABELS[m]||m}</b><br><small>${i===0?'Top priority — train first each week':i<3?'Priority focus':'Extra attention'}</small></div>
+    <div class="focus-bar"><i style="width:${Math.max(18, 92-i*11)}%"></i></div></div>`).join('');
   const prot = p.weight ? Math.round(p.weight * (p.goal==='fatloss'?2.2:2.0)) : '—';
   const cals = estimateCalories(p);
   $('proteinBox').innerHTML = `🥩 <b>${prot}g protein/day</b> · 🔥 <b>${cals} kcal</b> target<br><span class="muted">${GOAL_INFO[p.goal].note}</span>`;
@@ -906,7 +906,7 @@ function renderProfile(){
   el.innerHTML=Object.keys(FOCUS_LABELS).map(m=>`<button type="button" class="chip ${p.focus.includes(m)?'on':''}" data-m="${m}">${FOCUS_LABELS[m]}</button>`).join('');
   el.querySelectorAll('.chip').forEach(c=>c.addEventListener('click',()=>{
     const m=c.dataset.m, i=p.focus.indexOf(m);
-    if(i>=0) p.focus.splice(i,1); else { if(p.focus.length>=3){ toast('Max 3 focus muscles'); return; } p.focus.push(m); }
+    if(i>=0) p.focus.splice(i,1); else { if(p.focus.length>=7){ toast('Max 7 focus muscles'); return; } p.focus.push(m); }
     c.classList.toggle('on');
   }));
   const acc=$('accountCard');
@@ -977,7 +977,7 @@ function renderAll(){ renderDashboard(); renderPhoto(); renderPlan(); renderProg
 function initOnboardingWidgets(){
   segInit('obSex','sex'); segInit('obGoal','goal'); segInit('obLevel','level'); segInit('obEquip','equip'); segInit('obDays','days'); segInit('obSplit','split');
   $('obGoal').querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{ ob.goal=b.dataset.v; }));
-  chipInit($('obFocus'), ob.focus, 3);
+  chipInit($('obFocus'), ob.focus, 7);
   $('libMuscle').innerHTML='<option value="">All muscles</option>'+MUSCLES.map(m=>`<option>${m}</option>`).join('');
   $('libEquip').innerHTML='<option value="">All equipment</option><option value="gym">Gym</option><option value="dumbbells">Dumbbells</option><option value="calisthenics">Calisthenics</option><option value="bodyweight">Bodyweight</option>';
 }
