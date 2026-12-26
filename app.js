@@ -26,7 +26,7 @@ const EXERCISES = [
   {name:'Romanian Deadlift',muscle:'Legs',equip:'gym',diff:'intermediate',cue:'Hinge with soft knees, feel hamstring stretch.'},
   {name:'Leg Press',muscle:'Legs',equip:'gym',diff:'beginner',cue:'Feet mid-platform, knees never cave in.'},
   {name:'Goblet Squat',muscle:'Legs',equip:'dumbbells',diff:'beginner',cue:'Elbows inside knees at the bottom.'},
-  {name:'Walking Lunges',muscle:'Legs',equip:'dumbbells',diff:'beginner',cue:'Long stride, torso tall, knee hovers.'},
+  {name:'Walking Lunges',muscle:'Legs',equip:'bodyweight',diff:'beginner',cue:'Long stride, torso tall, knee hovers.'},
   {name:'Bodyweight Squat',muscle:'Legs',equip:'bodyweight',diff:'beginner',cue:'Sit between your heels, chest up.'},
   {name:'Bulgarian Split Squat',muscle:'Legs',equip:'dumbbells',diff:'intermediate',cue:'Torso slight lean, front shin vertical.'},
   {name:'Leg Curl',muscle:'Legs',equip:'gym',diff:'beginner',cue:'Slow negative, squeeze hamstrings.'},
@@ -46,7 +46,7 @@ const EXERCISES = [
   {name:'Diamond Push-Ups',muscle:'Arms',equip:'bodyweight',diff:'intermediate',cue:'Hands under sternum, elbows tight.'},
   {name:'Skull Crushers',muscle:'Arms',equip:'gym',diff:'intermediate',cue:'Upper arms vertical, hinge at elbows.'},
   // Core
-  {name:'Plank',muscle:'Core',equip:'bodyweight',diff:'beginner',cue:'Ribs down, glutes squeezed, breathe.'},
+  {name:'Plank',muscle:'Core',equip:'bodyweight',diff:'beginner',iso:1,tMin:30,tMax:60,cue:'Ribs down, glutes squeezed, breathe.'},
   {name:'Hanging Leg Raises',muscle:'Core',equip:'gym',diff:'advanced',cue:'No swinging, posterior tilt at top.'},
   {name:'Cable Crunch',muscle:'Core',equip:'gym',diff:'intermediate',cue:'Crunch ribs to pelvis, not hips.'},
   {name:'Dead Bug',muscle:'Core',equip:'bodyweight',diff:'beginner',cue:'Lower back glued to floor.'},
@@ -58,7 +58,45 @@ const EXERCISES = [
   {name:'Dumbbell Hip Thrust',muscle:'Glutes',equip:'dumbbells',diff:'beginner',cue:'Upper back on bench, full lockout.'},
   {name:'Cable Kickbacks',muscle:'Glutes',equip:'gym',diff:'beginner',cue:'Slight knee bend, extend hip fully.'},
   {name:'Step-Ups',muscle:'Glutes',equip:'dumbbells',diff:'beginner',cue:'Drive through front heel, no push-off.'},
+  // Calisthenics & bodyweight expansion (bar/rig moves = calisthenics, not 'bodyweight')
+  {name:'Chin-Ups',muscle:'Back',equip:'calisthenics',diff:'intermediate',cue:'Underhand grip, shoulder-width, drive elbows down to your ribs.'},
+  {name:'Wide-Grip Pull-Ups',muscle:'Back',equip:'calisthenics',diff:'advanced',cue:'Wide grip, pull chest to bar, full hang between reps.'},
+  {name:'Australian Row',muscle:'Back',equip:'calisthenics',diff:'beginner',cue:'Body straight under a low bar, pull chest to bar, heels planted.'},
+  {name:'Decline Push-Ups',muscle:'Chest',equip:'calisthenics',diff:'intermediate',cue:'Feet on a bench or chair, chest to floor, hips locked straight.'},
+  {name:'Archer Push-Ups',muscle:'Chest',equip:'calisthenics',diff:'advanced',cue:'Very wide hands, shift weight onto one arm, other arm stays straight.'},
+  {name:'Pseudo Planche Push-Up',muscle:'Chest',equip:'calisthenics',diff:'advanced',cue:'Hands at ribs fingers back, lean shoulders far past the wrists.'},
+  {name:'Handstand Hold',muscle:'Shoulders',equip:'calisthenics',diff:'advanced',iso:1,tMin:15,tMax:45,cue:'Back to the wall, hollow body, push the floor away hard.'},
+  {name:'Wall Handstand Push-Up',muscle:'Shoulders',equip:'calisthenics',diff:'advanced',cue:'Lower your head toward the floor, press back up, ribs tucked.'},
+  {name:'Bench Dips',muscle:'Arms',equip:'calisthenics',diff:'beginner',cue:'Hands on a bench or chair behind you, elbows back, full lockout.'},
+  {name:'Jump Squat',muscle:'Legs',equip:'bodyweight',diff:'beginner',cue:'Quarter squat, explode upward, land soft and absorb.'},
+  {name:'Assisted Pistol Squat',muscle:'Legs',equip:'calisthenics',diff:'advanced',cue:'One leg out straight, sink to a chair behind you, knee tracks toes.'},
+  {name:'Shrimp Squat',muscle:'Legs',equip:'calisthenics',diff:'advanced',cue:'Hold the rear foot, sink straight down, torso tall.'},
+  {name:'Nordic Curl Negative',muscle:'Legs',equip:'calisthenics',diff:'advanced',cue:'Anchor your heels, lower your torso as slowly as possible.'},
+  {name:'Wall Sit',muscle:'Legs',equip:'bodyweight',diff:'beginner',iso:1,tMin:30,tMax:60,cue:'Thighs parallel to the floor, knees at 90°, breathe through the burn.'},
+  {name:'Single-Leg Glute Bridge',muscle:'Glutes',equip:'bodyweight',diff:'beginner',cue:'One foot planted, drive through the heel, squeeze hard at the top.'},
+  {name:'Hanging Knee Raises',muscle:'Core',equip:'calisthenics',diff:'intermediate',cue:'Hang tall, curl knees to chest with zero swinging.'},
+  {name:'Toes-to-Bar',muscle:'Core',equip:'calisthenics',diff:'advanced',cue:'Raise straight legs to touch the bar, lower with control.'},
+  {name:'L-Sit',muscle:'Core',equip:'calisthenics',diff:'advanced',iso:1,tMin:10,tMax:30,cue:'Support on parallettes or floor, legs straight out, shoulders down.'},
+  {name:'Dragon Flag',muscle:'Core',equip:'calisthenics',diff:'advanced',cue:'Hold a post behind you, body rigid, lower from the shoulders only.'},
+  {name:'Hollow Body Hold',muscle:'Core',equip:'bodyweight',diff:'beginner',iso:1,tMin:20,tMax:45,cue:'Lower back glued to floor, arms and legs hovering off the ground.'},
+  {name:'Side Plank',muscle:'Core',equip:'bodyweight',diff:'beginner',iso:1,tMin:20,tMax:40,cue:'Stack your feet, hips high, body one straight line.'},
+  {name:'Burpees',muscle:'Full Body',equip:'bodyweight',diff:'intermediate',cue:'Squat, kick back to plank, chest to floor, jump up explosively.'},
+  {name:'Bear Crawl',muscle:'Full Body',equip:'bodyweight',diff:'beginner',cue:'Knees hovering, move opposite hand and foot together, back flat.'},
+  {name:'Mountain Climbers',muscle:'Full Body',equip:'bodyweight',diff:'beginner',cue:'Plank position, drive knees fast, hips stay low and still.'},
+  {name:'Superman Hold',muscle:'Full Body',equip:'bodyweight',diff:'beginner',iso:1,tMin:20,tMax:40,cue:'Lie face down, lift arms and legs, squeeze glutes hard.'},
+  {name:'Muscle-Up Progression',muscle:'Full Body',equip:'calisthenics',diff:'advanced',cue:'Explosive pull-up, transition over the bar, finish in a dip support.'},
+  // Zero-equipment add-ons (floor + wall only)
+  {name:'Kneeling Push-Up',muscle:'Chest',equip:'bodyweight',diff:'beginner',cue:'Knees down, straight line knees to head, full range.'},
+  {name:'Wide Push-Up',muscle:'Chest',equip:'bodyweight',diff:'beginner',cue:'Hands wider than shoulders, chest between hands at the bottom.'},
+  {name:'Back Extension',muscle:'Back',equip:'bodyweight',diff:'beginner',cue:'Lie face down, lift chest and ribs off the floor, squeeze the mid-back.'},
+  {name:'Reverse Snow Angel',muscle:'Back',equip:'bodyweight',diff:'beginner',cue:'Face down, sweep straight arms from hips to overhead without touching down.'},
+  {name:'Prone Swimmer',muscle:'Back',equip:'bodyweight',diff:'intermediate',cue:'Face down, flutter straight arms up and down like swimming, chest lifted.'},
 ];
+const EXBYNAME = {};
+EXERCISES.forEach(e=>EXBYNAME[e.name]=e);
+const EQ_LABELS = {gym:'Full Gym', dumbbells:'Dumbbells', calisthenics:'Calisthenics', bodyweight:'No Equipment'};
+const slugify = n => n.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'');
+const fmtTarget = e => e.timeMin ? `${e.sets} × ${e.timeMin}–${e.timeMax}s` : `${e.sets} × ${e.repsMin}–${e.repsMax}`;
 
 const GOAL_INFO = {
   muscle:{label:'Build Muscle',sets:{beginner:[3,8,12],intermediate:[4,8,12],advanced:[4,6,10]},rest:90,note:'Progressive overload: add weight or a rep each week.'},
@@ -82,7 +120,24 @@ const SPLIT_MUSCLES = {
   'Push':['Chest','Shoulders','Arms'],'Pull':['Back','Arms','Core'],'Legs':['Legs','Glutes','Core'],
   'Push A':['Chest','Shoulders','Arms'],'Pull A':['Back','Arms'],'Legs A':['Legs','Glutes'],
   'Push B':['Chest','Shoulders','Arms'],'Pull B':['Back','Arms','Core'],'Legs B':['Legs','Glutes','Core'],
+  'Full Body D':['Legs','Shoulders','Arms','Core'],
+  'Full Body E':['Back','Chest','Glutes','Core'],
+  'Full Body F':['Chest','Back','Legs','Shoulders','Glutes'],
 };
+const SPLITS_FULLBODY = {
+  2:['Full Body A','Full Body B'],
+  3:['Full Body A','Full Body B','Full Body C'],
+  4:['Full Body A','Full Body B','Full Body C','Full Body D'],
+  5:['Full Body A','Full Body B','Full Body C','Full Body D','Full Body E'],
+  6:['Full Body A','Full Body B','Full Body C','Full Body D','Full Body E','Full Body F'],
+};
+function resolveSplit(p){
+  const pref = p.splitPref || 'auto';
+  if(pref==='fullbody') return SPLITS_FULLBODY[p.days] || SPLITS_FULLBODY[3];
+  if(pref==='classic') return SPLITS[p.days] || SPLITS[4];
+  if(p.equip==='calisthenics' || p.equip==='bodyweight') return SPLITS_FULLBODY[p.days] || SPLITS_FULLBODY[3];
+  return SPLITS[p.days] || SPLITS[4];
+}
 
 /* ================= STATE ================= */
 const LS = {profile:'pulse_profile_v1',photos:'pulse_photos_v1',logs:'pulse_logs_v1',measures:'pulse_measures_v1',plan:'pulse_plan_v1',workouts:'pulse_workouts_v1',offline:'pulse_offline_mode'};
@@ -127,7 +182,7 @@ const cloudReady = () => !!(client && user);
 
 async function upsertProfileRow(){
   const p=state.profile; if(!p||!cloudReady()) return;
-  await client.from('profiles').upsert({user_id:user.id,name:p.name,age:p.age,sex:p.sex,goal:p.goal,focus:p.focus,level:p.level,equip:p.equip,days:p.days,height:p.height,weight:p.weight,waist:p.waist,chest:p.chest,updated_at:new Date().toISOString()});
+  await client.from('profiles').upsert({user_id:user.id,name:p.name,age:p.age,sex:p.sex,goal:p.goal,focus:p.focus,level:p.level,equip:p.equip,days:p.days,split_pref:p.splitPref||'auto',height:p.height,weight:p.weight,waist:p.waist,chest:p.chest,updated_at:new Date().toISOString()});
 }
 async function upsertPlanRow(){
   if(!cloudReady()) return;
@@ -177,12 +232,13 @@ async function loadFromCloud(){
   if(prof.data){
     state.profile = {name:prof.data.name||'Athlete',age:prof.data.age||28,sex:prof.data.sex||'male',goal:prof.data.goal||'muscle',
       focus:Array.isArray(prof.data.focus)?prof.data.focus:['Chest','Back','Legs'],level:prof.data.level||'beginner',equip:prof.data.equip||'gym',
-      days:prof.data.days||4,height:prof.data.height,weight:prof.data.weight,waist:prof.data.waist,chest:prof.data.chest,createdAt:todayStr()};
+      days:prof.data.days||4,splitPref:prof.data.split_pref||'auto',height:prof.data.height,weight:prof.data.weight,waist:prof.data.waist,chest:prof.data.chest,createdAt:todayStr()};
   }
   state.photos = (pho.data||[]).map(r=>({id:r.id,date:r.date,dataUrl:r.data_url,weight:r.weight,note:r.note||''}));
   state.measures = (mea.data||[]).map(r=>({id:r.date,date:r.date,weight:r.weight,chest:r.chest,waist:r.waist,arms:r.arms,thighs:r.thighs,hips:r.hips}));
   state.workouts = (wor.data||[]).map(r=>({id:r.id,date:r.date,planDayId:r.plan_day_id,title:r.title,volume:r.volume,sets:r.sets,detail:r.detail||[]}));
   state.plan = pln.data?.plan || null;
+  if(!state.plan && state.profile) state.plan = generatePlan(state.profile);
   saveAll();
 }
 function hasLocalData(){ return !!(localSnapshot && localSnapshot.profile); }
@@ -250,7 +306,10 @@ async function doAuth(){
   try{
     if(authMode==='signin'){
       const {error} = await client.auth.signInWithPassword({email, password:pass});
-      if(error) throw error;
+      if(error){
+        if((error.message||'').toLowerCase().includes('not confirmed')){ showVerify(email, '📧 Your email isn\'t verified yet. Click the link we sent you, then continue.'); authBtnBusy(false); return; }
+        throw error;
+      }
       const {data:{session}} = await client.auth.getSession();
       user = session.user;
       await enterCloudApp(false);
@@ -264,7 +323,7 @@ async function doAuth(){
         await enterCloudApp(true);
         toast('🎉 Account created — let\'s set you up!');
       }else{
-        showAuthError('Account created. Check your email to confirm, then sign in.');
+        showVerify(email, '📧 Almost there! We sent a verification link to your inbox.');
         authBtnBusy(false); return;
       }
     }
@@ -285,6 +344,63 @@ async function doReset(){
   }catch(e){ showAuthError(e.message); }
   authBtnBusy(false);
 }
+async function doGoogle(){
+  if(!client){ showAuthError('Cloud unavailable — try again later.'); return; }
+  try{
+    const {error} = await client.auth.signInWithOAuth({provider:'google', options:{redirectTo: window.location.origin}});
+    if(error) throw error;
+  }catch(e){
+    showAuthError('Google sign-in is not configured yet. One-time setup: in Supabase Dashboard → Authentication → Providers → Google, paste your Google OAuth Client ID + Secret (free at console.cloud.google.com → OAuth consent + credentials). Until then, use email sign-in or the magic link below.');
+  }
+}
+async function doMagic(){
+  const email=$('authEmail').value.trim();
+  if(!email){ showAuthError('Type your email above first, then tap "Email me a sign-in link".'); return; }
+  authBtnBusy(true);
+  try{
+    const {error} = await client.auth.signInWithOtp({email, options:{redirectTo: window.location.origin}});
+    if(error) throw error;
+    $('authError').classList.add('hidden');
+    showVerify(email, '✉️ Magic link sent! Open it on this device to sign in instantly.');
+  }catch(e){ showAuthError(e.message||'Could not send the link.'); }
+  authBtnBusy(false);
+}
+function showVerify(email, msg){
+  $('authFormWrap').classList.add('hidden');
+  $('verifyPanel').classList.remove('hidden');
+  $('vpEmail').textContent = email;
+  const p=$('verifyPanel').querySelector('p');
+  if(msg) p.innerHTML = msg+'<br><br>Then press the button below.';
+}
+function backToAuth(){
+  $('verifyPanel').classList.add('hidden');
+  $('authFormWrap').classList.remove('hidden');
+  $('authError').classList.add('hidden');
+  authBtnBusy(false);
+}
+async function resendVerification(){
+  const email=$('vpEmail').textContent;
+  try{
+    await client.auth.resend({type:'signup', email});
+    toast('📧 Verification email re-sent — check spam too');
+  }catch(e){ toast(e.message||'Could not resend — wait a minute and try again'); }
+}
+async function checkVerified(){
+  authBtnBusy(true);
+  try{
+    const {data:{session}} = await client.auth.getSession();
+    if(session?.user){
+      user = session.user;
+      $('verifyPanel').classList.add('hidden');
+      $('authFormWrap').classList.remove('hidden');
+      await enterCloudApp(false);
+      toast('✅ Email verified — welcome in!');
+    } else {
+      toast('Not verified yet — tap the link in your inbox first, then press Continue.');
+    }
+  }catch(e){ toast('Something went wrong — try again'); }
+  authBtnBusy(false);
+}
 async function signOut(){
   if(client){ await client.auth.signOut(); }
   localStorage.removeItem(LS.offline);
@@ -300,8 +416,9 @@ function goAccount(){
 }
 
 /* ================= ONBOARDING ================= */
-let ob = {sex:'male',goal:'muscle',focus:['Chest','Back','Legs'],level:'beginner',equip:'gym',days:4};
+let ob = {sex:'male',goal:'muscle',focus:['Chest','Back','Legs'],level:'beginner',equip:'gym',days:4,split:'auto'};
 function segInit(id, key){
+  if(!$(id)) return;
   $(id).querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{
     $(id).querySelectorAll('button').forEach(x=>x.classList.remove('on')); b.classList.add('on'); ob[key]=b.dataset.v;
   }));
@@ -323,7 +440,7 @@ async function finishOnboarding(skip){
   state.profile = {
     name: $('obName').value.trim() || pendingName || 'Athlete',
     age: num('obAge')||28, sex: ob.sex, goal: ob.goal, focus:[...ob.focus],
-    level: ob.level, equip: ob.equip, days: +ob.days,
+    level: ob.level, equip: ob.equip, days: +ob.days, splitPref: ob.split||'auto',
     height: num('obHeight'), weight: num('obWeight'), waist: num('obWaist'), chest: num('obChest'),
     createdAt: todayStr(),
   };
@@ -338,7 +455,13 @@ function segVal(id){ const b=$(id).querySelector('button.on'); return b?b.datase
 
 /* ================= PLAN GENERATOR ================= */
 function pickExercises(muscles, equip, count, used){
-  const pool = EXERCISES.filter(e=>muscles.includes(e.muscle) && (e.equip===equip || e.equip==='bodyweight' || equip==='gym'));
+  const inPool = e => {
+    if(equip==='gym') return true;
+    if(equip==='dumbbells') return e.equip==='dumbbells'||e.equip==='bodyweight';
+    if(equip==='calisthenics') return e.equip==='calisthenics'||e.equip==='bodyweight';
+    return e.equip==='bodyweight'||e.equip===equip;
+  };
+  const pool = EXERCISES.filter(e=>muscles.includes(e.muscle) && inPool(e));
   const sorted = pool.sort((a,b)=> (a.equip===equip?-1:0)-(b.equip===equip?-1:0));
   const out=[]; const seen=new Set(used||[]);
   for(const e of sorted){ if(out.length>=count) break; if(!seen.has(e.name)){ out.push(e); seen.add(e.name);} }
@@ -346,7 +469,7 @@ function pickExercises(muscles, equip, count, used){
   return out;
 }
 function generatePlan(p){
-  const split = SPLITS[p.days] || SPLITS[4];
+  const split = resolveSplit(p);
   const g = GOAL_INFO[p.goal];
   const [sets, repsMin, repsMax] = g.sets[p.level];
   const used=[];
@@ -358,7 +481,8 @@ function generatePlan(p){
     return {
       id:'d'+i, title, dayLabel:['Mon','Tue','Wed','Thu','Fri','Sat','Sun'][i]||'Day '+(i+1),
       focus: ordered.slice(0,3).join(' · '),
-      exercises: exs.map(e=>({name:e.name,muscle:e.muscle,equip:e.equip,cue:e.cue,sets,repsMin,repsMax,rest:g.rest})),
+      exercises: exs.map(e=>({name:e.name,muscle:e.muscle,equip:e.equip,cue:e.cue,sets,repsMin:e.iso?null:repsMin,repsMax:e.iso?null:repsMax,
+        timeMin:e.iso?e.tMin:null,timeMax:e.iso?e.tMax:null,rest:e.iso?Math.min(g.rest,60):g.rest})),
     };
   });
 }
@@ -540,9 +664,46 @@ function renderAnalysis(){
 }
 
 /* ================= RENDER: PLAN ================= */
+function exImg(name, cls){
+  const slug=slugify(name);
+  return `<img class="${cls}" src="img/ex/${slug}.jpg" alt="${esc(name)}" loading="lazy" onerror="this.style.display='none'">`;
+}
+/* Flipbook animator: cycles slug.jpg → slug-2.jpg → slug-3.jpg when extra frames exist */
+function animEx(imgEl, name){
+  const slug=slugify(name);
+  const probe=src=>new Promise(res=>{const i=new Image(); i.onload=()=>res(src); i.onerror=()=>res(null); i.src=src;});
+  Promise.all([probe(`img/ex/${slug}-2.jpg`), probe(`img/ex/${slug}-3.jpg`)]).then(([f2,f3])=>{
+    const frames=[`img/ex/${slug}.jpg`,f2,f3].filter(Boolean);
+    if(frames.length<2 || !imgEl.isConnected) return;
+    clearInterval(imgEl._anim); imgEl.dataset.anim='1';
+    let idx=0;
+    imgEl._anim=setInterval(()=>{
+      if(!imgEl.isConnected){ clearInterval(imgEl._anim); return; }
+      idx=(idx+1)%frames.length; imgEl.src=frames[idx];
+    }, 480);
+  });
+}
+function stopAnims(){ document.querySelectorAll('img[data-anim]').forEach(el=>{ clearInterval(el._anim); delete el.dataset.anim; }); }
+function openExDetail(name){
+  const e=EXBYNAME[name]; if(!e) return;
+  $('exmName').textContent = e.name;
+  const slug=slugify(name);
+  $('exmImgWrap').innerHTML = `<img id="exmImg" src="img/ex/${slug}.jpg" alt="${esc(name)}" onerror="this.parentElement.innerHTML='<div style=&quot;font-size:4rem;opacity:.3&quot;>🏋️</div>'">`;
+  animEx($('exmImg'), name);
+  $('exmTags').innerHTML = `<span>${e.muscle}</span><span>${EQ_LABELS[e.equip]||e.equip}</span><span>${e.diff}</span>`;
+  $('exmCue').innerHTML = `<b style="color:var(--lime)">How to:</b> ${esc(e.cue)}`;
+  const g = GOAL_INFO[state.profile?.goal||'muscle'].sets[state.profile?.level||'beginner'];
+  const rest = GOAL_INFO[state.profile?.goal||'muscle'].rest;
+  const bw = e.equip!=='gym'&&e.equip!=='dumbbells';
+  const target = e.iso ? `${g[0]} sets × ${e.tMin}–${e.tMax} seconds · Rest ${rest}s` : `${g[0]} sets × ${g[1]}–${g[2]} reps · Rest ${rest}s`;
+  const prog = bw ? ' · No weights? Progress by adding reps, slowing the tempo, or harder variations.' : ' · Add load when you hit top reps easily.';
+  $('exmTarget').textContent = `Suggested target: ${target}${prog}`;
+  $('exModal').classList.remove('hidden');
+}
+function closeExModal(){ stopAnims(); $('exModal').classList.add('hidden'); }
 function renderPlan(){
   const p=state.profile, plan=state.plan||[];
-  $('planSub').textContent = p ? `${GOAL_INFO[p.goal].label} · ${p.level} · ${p.equip==='gym'?'Full gym':p.equip} · ${p.days} days/week` : '';
+  $('planSub').textContent = p ? `${GOAL_INFO[p.goal].label} · ${p.level} · ${EQ_LABELS[p.equip]||p.equip} · ${p.days} days/week` : '';
   const weekAgo=new Date(Date.now()-7*864e5).toISOString().slice(0,10);
   $('weekStrip').innerHTML = plan.map(dd=>{
     const done=state.workouts.some(w=>w.planDayId===dd.id && w.date>=weekAgo);
@@ -553,9 +714,9 @@ function renderPlan(){
       <div class="plan-day-head"><div><span class="badge">${dd.dayLabel}</span><h3 style="margin-top:8px">${esc(dd.title)}</h3><p class="muted small">${esc(dd.focus)}</p></div>
       <button class="btn-primary" onclick="startWorkout('${dd.id}')">Start →</button></div>
       ${dd.exercises.map((e,i)=>`
-        <div class="ex-row"><span class="ex-num">${i+1}</span>
-          <div class="ex-info"><b>${esc(e.name)}</b><small>${esc(e.cue)} · ${e.muscle} · ${e.equip}</small></div>
-          <div class="ex-sets"><b>${e.sets} × ${e.repsMin}–${e.repsMax}</b><small>rest ${e.rest}s</small></div>
+        <div class="ex-row">${exImg(e.name,'ex-thumb')}<span class="ex-num">${i+1}</span>
+          <div class="ex-info"><b class="ex-link" onclick="openExDetail('${esc(e.name)}')">${esc(e.name)} ›</b><small>${esc(e.cue)} · ${e.muscle} · ${EQ_LABELS[e.equip]||e.equip}</small></div>
+          <div class="ex-sets"><b>${fmtTarget(e)}</b><small>rest ${e.rest}s</small></div>
           <button class="swap-btn" onclick="swapExercise('${dd.id}',${i})">⇄ Swap</button>
         </div>`).join('')}
     </div>`).join('');
@@ -573,10 +734,10 @@ async function swapExercise(dayId, idx){
 }
 function renderLibrary(){
   const q=($('libSearch').value||'').toLowerCase(), m=$('libMuscle').value, eq=$('libEquip').value;
-  const list=EXERCISES.filter(e=>(!q||e.name.toLowerCase().includes(q))&&(!m||e.muscle===m)&&(!eq||e.equip===eq));
+  const list=EXERCISES.filter(e=>(!q||e.name.toLowerCase().includes(q))&&(!m||e.muscle===m)&&(!eq||e.equip===eq||(eq==='calisthenics'&&e.equip==='bodyweight')));
   $('libGrid').innerHTML = list.length? list.map(e=>`
-    <div class="lib-card"><b>${esc(e.name)}</b><small>${esc(e.cue)}</small>
-    <div class="lib-tags"><span>${e.muscle}</span><span>${e.equip}</span><span>${e.diff}</span></div></div>`).join('')
+    <div class="lib-card">${exImg(e.name,'lib-img')}<b class="ex-link" onclick="openExDetail('${esc(e.name)}')">${esc(e.name)} ›</b><small>${esc(e.cue)}</small>
+    <div class="lib-tags"><span>${e.muscle}</span><span>${EQ_LABELS[e.equip]||e.equip}</span><span>${e.diff}</span></div></div>`).join('')
     : '<p class="muted">No exercises match your search.</p>';
 }
 $('libSearch').addEventListener('input', renderLibrary);
@@ -593,16 +754,20 @@ function startWorkout(dayId){
 function renderWorkoutModal(){
   const w=currentWorkout; if(!w) return;
   let total=0, done=0;
-  $('wmExercises').innerHTML=w.exercises.map((e,ei)=>`
-    <div class="wm-ex"><h4>${ei+1}. ${esc(e.name)}</h4><p class="cue">${esc(e.cue)} · Target ${e.repsMin}–${e.repsMax} reps · Rest ${e.rest}s</p>
+  $('wmExercises').innerHTML=w.exercises.map((e,ei)=>{
+    const bw = e.equip!=='gym'&&e.equip!=='dumbbells';
+    const target = e.timeMin ? `${e.timeMin}–${e.timeMax}s` : `${e.repsMin}–${e.repsMax} reps`;
+    return `
+    <div class="wm-ex">${exImg(e.name,'wm-img')}<h4 class="ex-link" onclick="openExDetail('${esc(e.name)}')">${ei+1}. ${esc(e.name)} ›</h4><p class="cue">${esc(e.cue)} · Target ${target} · Rest ${e.rest}s</p>
     ${e.log.map((s,si)=>{ total++; if(s.done) done++; return `
       <div class="set-row ${s.done?'done':''}">
         <span class="set-num">${si+1}</span>
-        <input type="number" inputmode="decimal" placeholder="kg" value="${s.weight}" oninput="setLog(${ei},${si},'weight',this.value)">
-        <input type="number" inputmode="numeric" placeholder="reps" value="${s.reps}" oninput="setLog(${ei},${si},'reps',this.value)">
+        <input type="number" inputmode="decimal" placeholder="${bw?'kg (opt)':'kg'}" value="${s.weight}" oninput="setLog(${ei},${si},'weight',this.value)">
+        <input type="number" inputmode="numeric" placeholder="${e.timeMin?'secs':'reps'}" value="${s.reps}" oninput="setLog(${ei},${si},'reps',this.value)">
         <button class="set-check ${s.done?'done':''}" onclick="toggleSet(${ei},${si},${e.rest})">${s.done?'✓':'○'}</button>
       </div>`;}).join('')}
-    </div>`).join('');
+    </div>`;}).join('');
+  document.querySelectorAll('#wmExercises .wm-img').forEach(img=>animEx(img, img.alt||''));
   $('wmBar').style.width=(total?Math.round(done/total*100):0)+'%';
 }
 function setLog(ei,si,k,v){ currentWorkout.exercises[ei].log[si][k]=v; }
@@ -618,7 +783,7 @@ function startRest(sec){
   tick(); restInt=setInterval(()=>{ left--; if(left<=0){ clearInterval(restInt); $('restTimer').classList.add('hidden'); toast('⏰ Rest over — next set!'); } else tick(); },1000);
 }
 function skipRest(){ clearInterval(restInt); $('restTimer').classList.add('hidden'); }
-function closeWorkout(){ skipRest(); currentWorkout=null; $('workoutModal').classList.add('hidden'); }
+function closeWorkout(){ stopAnims(); skipRest(); currentWorkout=null; $('workoutModal').classList.add('hidden'); }
 async function finishWorkout(){
   if(!currentWorkout) return;
   let volume=0, setsDone=0;
@@ -736,6 +901,7 @@ function renderProfile(){
   const p=state.profile; if(!p) return;
   $('pfName').value=p.name; $('pfAge').value=p.age||''; $('pfHeight').value=p.height||'';
   $('pfGoal').value=p.goal; $('pfLevel').value=p.level; $('pfEquip').value=p.equip; $('pfDays').value=p.days;
+  if($('pfSplit')) $('pfSplit').value = p.splitPref||'auto';
   const el=$('pfFocus');
   el.innerHTML=Object.keys(FOCUS_LABELS).map(m=>`<button type="button" class="chip ${p.focus.includes(m)?'on':''}" data-m="${m}">${FOCUS_LABELS[m]}</button>`).join('');
   el.querySelectorAll('.chip').forEach(c=>c.addEventListener('click',()=>{
@@ -759,6 +925,7 @@ async function saveProfile(){
   const p=state.profile;
   p.name=$('pfName').value.trim()||p.name; p.age=+$('pfAge').value||p.age; p.height=+$('pfHeight').value||p.height;
   p.goal=$('pfGoal').value; p.level=$('pfLevel').value; p.equip=$('pfEquip').value; p.days=+$('pfDays').value;
+  if($('pfSplit')) p.splitPref=$('pfSplit').value;
   state.plan=generatePlan(p); saveAll(); renderAll(); toast('✓ Profile saved — plan rebuilt for your new goal');
   await syncAll();
 }
@@ -808,10 +975,11 @@ function showView(name){
 function renderAll(){ renderDashboard(); renderPhoto(); renderPlan(); renderProgress(); renderProfile(); }
 
 function initOnboardingWidgets(){
-  segInit('obSex','sex'); segInit('obGoal','goal'); segInit('obLevel','level'); segInit('obEquip','equip'); segInit('obDays','days');
+  segInit('obSex','sex'); segInit('obGoal','goal'); segInit('obLevel','level'); segInit('obEquip','equip'); segInit('obDays','days'); segInit('obSplit','split');
   $('obGoal').querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{ ob.goal=b.dataset.v; }));
   chipInit($('obFocus'), ob.focus, 3);
   $('libMuscle').innerHTML='<option value="">All muscles</option>'+MUSCLES.map(m=>`<option>${m}</option>`).join('');
+  $('libEquip').innerHTML='<option value="">All equipment</option><option value="gym">Gym</option><option value="dumbbells">Dumbbells</option><option value="calisthenics">Calisthenics</option><option value="bodyweight">Bodyweight</option>';
 }
 
 async function init(){
