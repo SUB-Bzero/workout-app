@@ -271,6 +271,16 @@ canvas{width:100%;display:block}
 .vp-row button{color:var(--muted);text-decoration:underline;font-size:.85rem}
 .vp-row button:hover{color:var(--lime)}
 
+/* Coach Pulse */
+.coach-card{background:linear-gradient(135deg,#1E1B3A,#141416 60%);border-color:#3A3A5A}
+.coach-head{display:flex;gap:12px;align-items:center;margin-bottom:12px;flex-wrap:wrap}
+.coach-avatar{width:46px;height:46px;border-radius:50%;background:var(--violet);display:flex;align-items:center;justify-content:center;font-size:1.4rem;flex-shrink:0}
+.coach-name{font-family:'Space Grotesk';letter-spacing:.08em;color:var(--lime)}
+.coach-msg{line-height:1.6;font-size:.94rem}
+.coach-tip{margin-top:12px;background:rgba(200,245,66,.08);border:1px solid #3A4A14;border-radius:12px;padding:11px 13px;font-size:.86rem;line-height:1.5}
+.last-perf{font-size:.78rem;color:var(--lime);background:rgba(200,245,66,.06);border-radius:8px;padding:6px 10px;margin-bottom:10px}
+.last-perf b{color:var(--text)}
+
 /* Exercise illustrations */
 .ex-thumb{width:46px;height:46px;border-radius:10px;object-fit:cover;border:1px solid var(--line);flex-shrink:0;background:var(--bg2)}
 .lib-img{width:100%;height:120px;object-fit:cover;border-radius:10px;margin-bottom:10px;background:var(--bg2)}

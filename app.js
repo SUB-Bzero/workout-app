@@ -7,57 +7,53 @@ const FOCUS_LABELS = {Chest:'🫁 Chest',Back:'🦾 Back',Legs:'🦵 Legs',Shoul
 
 const EXERCISES = [
   // Chest
-  {name:'Barbell Bench Press',muscle:'Chest',equip:'gym',diff:'intermediate',cue:'Shoulder blades pinched, bar to mid-chest, feet planted.'},
-  {name:'Incline Dumbbell Press',muscle:'Chest',equip:'dumbbells',diff:'beginner',cue:'30° incline, press up and slightly together.'},
   {name:'Push-Ups',muscle:'Chest',equip:'bodyweight',diff:'beginner',cue:'Straight line head to heels, chest to fist height.'},
-  {name:'Dumbbell Fly',muscle:'Chest',equip:'dumbbells',diff:'beginner',cue:'Soft elbows, squeeze chest at the top.'},
-  {name:'Chest Dips',muscle:'Chest',equip:'gym',diff:'intermediate',cue:'Lean forward slightly, elbows 45°.'},
-  {name:'Cable Chest Fly',muscle:'Chest',equip:'gym',diff:'beginner',cue:'Cross cables at mid-chest for peak squeeze.'},
+  {name:'Wall Push-Up',muscle:'Chest',equip:'bodyweight',diff:'beginner',cue:'Hands on a wall at chest height, heels stay down, chest to the wall.'},
+  {name:'Kneeling Push-Up',muscle:'Chest',equip:'bodyweight',diff:'beginner',cue:'Knees down, straight line knees to head, full range.'},
+  {name:'Wide Push-Up',muscle:'Chest',equip:'bodyweight',diff:'beginner',cue:'Hands wider than shoulders, chest between hands at the bottom.'},
+  {name:'Decline Push-Ups',muscle:'Chest',equip:'calisthenics',diff:'intermediate',cue:'Feet on a bench or chair, chest to floor, hips locked straight.'},
+  {name:'Archer Push-Ups',muscle:'Chest',equip:'calisthenics',diff:'advanced',cue:'Very wide hands, shift weight onto one arm, other arm stays straight.'},
+  {name:'Pseudo Planche Push-Up',muscle:'Chest',equip:'calisthenics',diff:'advanced',cue:'Hands at ribs fingers back, lean shoulders far past the wrists.'},
+  {name:'Chest Dips',muscle:'Chest',equip:'calisthenics',diff:'intermediate',cue:'Lean forward slightly, elbows 45°.'},
   // Back
-  {name:'Deadlift',muscle:'Back',equip:'gym',diff:'advanced',cue:'Hinge, bar close to shins, drive floor away.'},
-  {name:'Pull-Ups',muscle:'Back',equip:'bodyweight',diff:'advanced',cue:'Full hang, chin over bar, control the negative.'},
-  {name:'Barbell Row',muscle:'Back',equip:'gym',diff:'intermediate',cue:'45° torso, row to lower ribs.'},
-  {name:'Dumbbell Row',muscle:'Back',equip:'dumbbells',diff:'beginner',cue:'One arm at a time, elbow to hip.'},
-  {name:'Lat Pulldown',muscle:'Back',equip:'gym',diff:'beginner',cue:'Drive elbows down, chest tall.'},
-  {name:'Seated Cable Row',muscle:'Back',equip:'gym',diff:'beginner',cue:'Squeeze shoulder blades together.'},
-  {name:'Face Pulls',muscle:'Back',equip:'gym',diff:'beginner',cue:'Rope to forehead, thumbs back, external rotate.'},
+  {name:'Pull-Ups',muscle:'Back',equip:'calisthenics',diff:'advanced',cue:'Full hang, chin over bar, control the negative.'},
+  {name:'Australian Row',muscle:'Back',equip:'calisthenics',diff:'beginner',cue:'Body straight under a low bar, pull chest to bar, heels planted.'},
+  {name:'Towel Door Row',muscle:'Back',equip:'bodyweight',diff:'beginner',cue:'Loop a towel around a sturdy door handle, lean back with straight arms, row yourself in.'},
+  {name:'Floor Y-T-W Raise',muscle:'Back',equip:'bodyweight',diff:'beginner',cue:'Face down: raise your arms into a Y, then a T, then a W — squeeze the mid-back each time.'},
   // Legs
-  {name:'Barbell Squat',muscle:'Legs',equip:'gym',diff:'intermediate',cue:'Brace hard, knees track over toes, full depth.'},
-  {name:'Romanian Deadlift',muscle:'Legs',equip:'gym',diff:'intermediate',cue:'Hinge with soft knees, feel hamstring stretch.'},
-  {name:'Leg Press',muscle:'Legs',equip:'gym',diff:'beginner',cue:'Feet mid-platform, knees never cave in.'},
-  {name:'Goblet Squat',muscle:'Legs',equip:'dumbbells',diff:'beginner',cue:'Elbows inside knees at the bottom.'},
-  {name:'Walking Lunges',muscle:'Legs',equip:'bodyweight',diff:'beginner',cue:'Long stride, torso tall, knee hovers.'},
   {name:'Bodyweight Squat',muscle:'Legs',equip:'bodyweight',diff:'beginner',cue:'Sit between your heels, chest up.'},
-  {name:'Bulgarian Split Squat',muscle:'Legs',equip:'dumbbells',diff:'intermediate',cue:'Torso slight lean, front shin vertical.'},
-  {name:'Leg Curl',muscle:'Legs',equip:'gym',diff:'beginner',cue:'Slow negative, squeeze hamstrings.'},
+  {name:'Squat Pulse',muscle:'Legs',equip:'bodyweight',diff:'beginner',cue:'Hold the bottom position and pulse up and down — thighs on fire.'},
+  {name:'Walking Lunges',muscle:'Legs',equip:'bodyweight',diff:'beginner',cue:'Long stride, torso tall, knee hovers.'},
+  {name:'Bulgarian Split Squat',muscle:'Legs',equip:'bodyweight',diff:'intermediate',cue:'Rear foot on a chair, torso slight lean, front shin vertical.'},
+  {name:'Cossack Squat',muscle:'Legs',equip:'bodyweight',diff:'intermediate',cue:'Wide stance, shift side to side — one leg bends as the other stays straight.'},
+  {name:'Single-Leg Romanian Deadlift',muscle:'Legs',equip:'bodyweight',diff:'intermediate',cue:'Balance on one leg, hinge forward with a flat back, other leg trails behind.'},
+  {name:'Sliding Leg Curl',muscle:'Legs',equip:'bodyweight',diff:'intermediate',cue:'Heels on a towel, bridge up, slide the heels out and pull them back in.'},
   {name:'Calf Raises',muscle:'Legs',equip:'bodyweight',diff:'beginner',cue:'Full stretch at bottom, pause at top.'},
   // Shoulders
-  {name:'Overhead Press',muscle:'Shoulders',equip:'gym',diff:'intermediate',cue:'Glutes tight, press in a straight line.'},
-  {name:'Dumbbell Shoulder Press',muscle:'Shoulders',equip:'dumbbells',diff:'beginner',cue:'Slight arch, press overhead, no clanging.'},
-  {name:'Lateral Raises',muscle:'Shoulders',equip:'dumbbells',diff:'beginner',cue:'Lead with elbows, slight forward lean.'},
   {name:'Pike Push-Ups',muscle:'Shoulders',equip:'bodyweight',diff:'intermediate',cue:'Hips high, head to floor between hands.'},
-  {name:'Rear Delt Fly',muscle:'Shoulders',equip:'dumbbells',diff:'beginner',cue:'Hinge over, fly wide, squeeze rear delts.'},
+  {name:'Wall Slides',muscle:'Shoulders',equip:'bodyweight',diff:'beginner',cue:'Back and arms flat against a wall, slide arms overhead without losing contact.'},
+  {name:'Wall Angels',muscle:'Shoulders',equip:'bodyweight',diff:'beginner',cue:'Stand tall, press arms up and down a wall like a snow angel, ribs down.'},
+  {name:'Plank Shoulder Taps',muscle:'Shoulders',equip:'bodyweight',diff:'intermediate',cue:'High plank, tap each shoulder with the opposite hand — hips dead still.'},
   // Arms
-  {name:'Barbell Curl',muscle:'Arms',equip:'gym',diff:'beginner',cue:'Elbows pinned, no swinging.'},
-  {name:'Dumbbell Curl',muscle:'Arms',equip:'dumbbells',diff:'beginner',cue:'Supinate as you curl, slow lower.'},
-  {name:'Hammer Curls',muscle:'Arms',equip:'dumbbells',diff:'beginner',cue:'Neutral grip, targets brachialis.'},
-  {name:'Tricep Pushdown',muscle:'Arms',equip:'gym',diff:'beginner',cue:'Elbows at sides, lock out fully.'},
-  {name:'Overhead Tricep Extension',muscle:'Arms',equip:'dumbbells',diff:'beginner',cue:'Elbows narrow, full stretch.'},
   {name:'Diamond Push-Ups',muscle:'Arms',equip:'bodyweight',diff:'intermediate',cue:'Hands under sternum, elbows tight.'},
-  {name:'Skull Crushers',muscle:'Arms',equip:'gym',diff:'intermediate',cue:'Upper arms vertical, hinge at elbows.'},
+  {name:'Towel Curl',muscle:'Arms',equip:'bodyweight',diff:'beginner',cue:'Stand on a towel, hold both ends, curl against your own leg\'s resistance.'},
+  {name:'Reverse Plank',muscle:'Arms',equip:'bodyweight',diff:'beginner',iso:1,tMin:20,tMax:40,cue:'Hands behind you, face up, hips lifted, arms locked — feel the triceps work.'},
   // Core
   {name:'Plank',muscle:'Core',equip:'bodyweight',diff:'beginner',iso:1,tMin:30,tMax:60,cue:'Ribs down, glutes squeezed, breathe.'},
-  {name:'Hanging Leg Raises',muscle:'Core',equip:'gym',diff:'advanced',cue:'No swinging, posterior tilt at top.'},
-  {name:'Cable Crunch',muscle:'Core',equip:'gym',diff:'intermediate',cue:'Crunch ribs to pelvis, not hips.'},
   {name:'Dead Bug',muscle:'Core',equip:'bodyweight',diff:'beginner',cue:'Lower back glued to floor.'},
+  {name:'Bird Dog',muscle:'Core',equip:'bodyweight',diff:'beginner',cue:'On all fours, extend opposite arm and leg slowly, hips level.'},
   {name:'Russian Twists',muscle:'Core',equip:'bodyweight',diff:'beginner',cue:'Rotate ribcage, not just arms.'},
-  {name:'Ab Wheel Rollout',muscle:'Core',equip:'gym',diff:'advanced',cue:'Posterior tilt, roll out slow.'},
+  {name:'Reverse Crunch',muscle:'Core',equip:'bodyweight',diff:'beginner',cue:'Lie back, curl knees over hips, lift the pelvis — no momentum.'},
+  {name:'Flutter Kicks',muscle:'Core',equip:'bodyweight',diff:'beginner',cue:'Legs straight and hovering, quick small kicks, lower back glued down.'},
+  {name:'V-Ups',muscle:'Core',equip:'bodyweight',diff:'intermediate',cue:'Lie flat, snap hands and feet up to meet at the top, lower with control.'},
+  {name:'Side Plank Dips',muscle:'Core',equip:'bodyweight',diff:'intermediate',cue:'From a side plank, dip the hip to a hover and drive it back up.'},
+  {name:'V-Sit Hold',muscle:'Core',equip:'bodyweight',diff:'intermediate',iso:1,tMin:15,tMax:40,cue:'Balance on your sit bones, legs and arms up in a V, chest proud.'},
   // Glutes
-  {name:'Hip Thrust',muscle:'Glutes',equip:'gym',diff:'intermediate',cue:'Chin tucked, ribs down, squeeze 1s at top.'},
   {name:'Glute Bridge',muscle:'Glutes',equip:'bodyweight',diff:'beginner',cue:'Heels close, drive through heels.'},
-  {name:'Dumbbell Hip Thrust',muscle:'Glutes',equip:'dumbbells',diff:'beginner',cue:'Upper back on bench, full lockout.'},
-  {name:'Cable Kickbacks',muscle:'Glutes',equip:'gym',diff:'beginner',cue:'Slight knee bend, extend hip fully.'},
-  {name:'Step-Ups',muscle:'Glutes',equip:'dumbbells',diff:'beginner',cue:'Drive through front heel, no push-off.'},
+  {name:'Frog Pump',muscle:'Glutes',equip:'bodyweight',diff:'beginner',cue:'Heels together, knees wide, pump the hips up and down with glute squeezes.'},
+  {name:'Donkey Kickback',muscle:'Glutes',equip:'bodyweight',diff:'beginner',cue:'On all fours, kick one heel to the ceiling without arching the back.'},
+  {name:'Curtsy Lunge',muscle:'Glutes',equip:'bodyweight',diff:'intermediate',cue:'Step behind and across, sink down, drive back to standing.'},
+  {name:'Stair Step-Up',muscle:'Glutes',equip:'bodyweight',diff:'beginner',cue:'Face a stair or step, drive up through the top heel, control the way down.'},
   // Calisthenics & bodyweight expansion (bar/rig moves = calisthenics, not 'bodyweight')
   {name:'Chin-Ups',muscle:'Back',equip:'calisthenics',diff:'intermediate',cue:'Underhand grip, shoulder-width, drive elbows down to your ribs.'},
   {name:'Wide-Grip Pull-Ups',muscle:'Back',equip:'calisthenics',diff:'advanced',cue:'Wide grip, pull chest to bar, full hang between reps.'},
@@ -84,6 +80,7 @@ const EXERCISES = [
   {name:'Bear Crawl',muscle:'Full Body',equip:'bodyweight',diff:'beginner',cue:'Knees hovering, move opposite hand and foot together, back flat.'},
   {name:'Mountain Climbers',muscle:'Full Body',equip:'bodyweight',diff:'beginner',cue:'Plank position, drive knees fast, hips stay low and still.'},
   {name:'Superman Hold',muscle:'Full Body',equip:'bodyweight',diff:'beginner',iso:1,tMin:20,tMax:40,cue:'Lie face down, lift arms and legs, squeeze glutes hard.'},
+  {name:'Crab Walk',muscle:'Full Body',equip:'bodyweight',diff:'beginner',cue:'Crab position, walk forward and back, hips high, chest open.'},
   {name:'Muscle-Up Progression',muscle:'Full Body',equip:'calisthenics',diff:'advanced',cue:'Explosive pull-up, transition over the bar, finish in a dip support.'},
   // Zero-equipment add-ons (floor + wall only)
   {name:'Kneeling Push-Up',muscle:'Chest',equip:'bodyweight',diff:'beginner',cue:'Knees down, straight line knees to head, full range.'},
@@ -488,6 +485,46 @@ function generatePlan(p){
 }
 async function regeneratePlan(){ if(!state.profile) return; state.plan = generatePlan(state.profile); saveAll(); renderPlan(); renderDashboard(); toast('↻ New plan generated for your goal'); await syncAll(); }
 
+/* ================= COACH PULSE (personal trainer) ================= */
+function lastPerf(name){
+  const list=[...state.workouts].sort((a,b)=>b.date.localeCompare(a.date));
+  for(const w of list){
+    const d=(w.detail||[]).find(x=>x.name===name);
+    if(d&&d.log&&d.log.length) return {date:w.date, bestReps:Math.max(...d.log.map(s=>+s.r||0)), bestW:Math.max(...d.log.map(s=>+s.w||0)), sets:d.log.length};
+  }
+  return null;
+}
+function renderCoach(){
+  const p=state.profile; const el=$('coachCard'); if(!p||!el) return;
+  const plan=state.plan||[];
+  const weekAgo=new Date(Date.now()-7*864e5).toISOString().slice(0,10);
+  const thisWeek=state.workouts.filter(w=>w.date>=weekAgo).length;
+  const last=state.workouts.length?[...state.workouts].sort((a,b)=>b.date.localeCompare(a.date))[0]:null;
+  const daysSince=last?Math.round((Date.now()-new Date(last.date+'T12:00:00'))/864e5):null;
+  const next=plan.find(dd=>!state.workouts.some(w=>w.planDayId===dd.id&&w.date>=weekAgo))||plan[0];
+  const firstName=p.name.split(' ')[0];
+  let msg;
+  if(!last) msg=`Welcome ${esc(firstName)} — I'm your coach. I've built you a ${p.days}-day full-body program using nothing but floor and wall. Let's start now with <b>${esc(next?next.title:'your first session')}</b>. I'll count every set with you.`;
+  else if(daysSince===0) msg=`Session done — great work, ${esc(firstName)} 💪 Now recover: protein in, water up, 8 hours of sleep. Next up: <b>${esc(next?next.title:'your next session')}</b>.`;
+  else if(daysSince===1) msg=`You're ${thisWeek}/${p.days} sessions into the week. Today's mission: <b>${esc(next?next.title:'training')}</b>. Goal: beat last time by 1 rep on every push.`;
+  else if(daysSince<=3) msg=`Rest is part of the plan — today we train: <b>${esc(next?next.title:'your session')}</b>. Slow, controlled negatives. That's where strength is built.`;
+  else msg=`${daysSince} days off — no guilt. We restart now, perfect form on every rep: <b>${esc(next?next.title:'your plan')}</b>.`;
+  const cue = next?next.exercises[Math.floor(Date.now()/864e5)%next.exercises.length]:null;
+  const cueHtml = cue?`<div class="coach-tip">💡 <b>Form cue of the day — ${esc(cue.name)}:</b> ${esc(cue.cue)}</div>`:'';
+  el.innerHTML=`<div class="card coach-card"><div class="coach-head"><div class="coach-avatar">🧑‍🏫</div><div><b class="coach-name">COACH PULSE</b><br><small class="muted">Your personal trainer</small></div><span class="badge" style="margin-left:auto">🔥 ${thisWeek}/${p.days} this week</span></div><p class="coach-msg">${msg}</p>${cueHtml}<p class="muted small" style="margin-top:12px">${thisWeek>=p.days?'Target smashed this week — I\'m raising the bar next week 📈':`${p.days-thisWeek} more session${p.days-thisWeek===1?'':'s'} to hit your weekly target — schedule ${p.days-thisWeek===1?'it':'them'} today.`}</p></div>`;
+}
+function renderWeeklyReview(){
+  const p=state.profile; const el=$('weeklyReview'); if(!p||!el) return;
+  const weekAgo=new Date(Date.now()-7*864e5).toISOString().slice(0,10);
+  const wk=state.workouts.filter(w=>w.date>=weekAgo);
+  const vol=wk.reduce((s,w)=>s+(w.volume||0),0);
+  const sets=wk.reduce((s,w)=>s+(w.sets||0),0);
+  let msg;
+  if(!wk.length) msg='No sessions yet this week. Start today — even one session beats zero. I\'ll be watching 😉';
+  else if(wk.length>=p.days) msg=`🔥 ${wk.length} sessions, ${vol.toLocaleString()} kg moved, ${sets} sets completed. Target hit! Next week I want +1 rep on your hardest exercises, or 3-second negatives.`;
+  else msg=`${wk.length}/${p.days} sessions done. ${vol.toLocaleString()} kg volume so far. ${p.days-wk.length} to go — book them in your calendar now, future-you will thank you.`;
+  el.innerHTML=`<div class="chart-stats"><span>Sessions <b>${wk.length}/${p.days}</b></span><span>Volume <b>${vol.toLocaleString()} kg</b></span><span>Sets <b>${sets}</b></span></div><p class="coach-msg" style="margin-top:10px">${msg}</p>`;
+}
 /* ================= RENDER: DASHBOARD ================= */
 function renderDashboard(){
   const p = state.profile; if(!p) return;
@@ -524,13 +561,14 @@ function renderDashboard(){
     </div>`;
   }
   $('focusList').innerHTML = p.focus.map((m,i)=>`
-    <div class="focus-item"><div><b>${FOCUS_LABELS[m]||m}</b><br><small>${i===0?'Top priority — train first each week':i===1?'Secondary focus':'Maintenance + growth'}</small></div>
-    <div class="focus-bar"><i style="width:${92-i*14}%"></i></div></div>`).join('');
+    <div class="focus-item"><div><b>${FOCUS_LABELS[m]||m}</b><br><small>${i===0?'Top priority — train first each week':i<3?'Priority focus':'Extra attention'}</small></div>
+    <div class="focus-bar"><i style="width:${Math.max(18, 92-i*11)}%"></i></div></div>`).join('');
   const prot = p.weight ? Math.round(p.weight * (p.goal==='fatloss'?2.2:2.0)) : '—';
   const cals = estimateCalories(p);
   $('proteinBox').innerHTML = `🥩 <b>${prot}g protein/day</b> · 🔥 <b>${cals} kcal</b> target<br><span class="muted">${GOAL_INFO[p.goal].note}</span>`;
   drawLineChart($('dashChart'), ms.filter(m=>m.weight).map(m=>({x:m.date,y:m.weight})), '#C8F542');
   $('dashChartNote').textContent = ms.length>=2 ? `${ms[0].weight} → ${last.weight} kg` : '';
+  renderCoach();
 }
 function estimateCalories(p){
   if(!p.weight||!p.height) return '—';
@@ -745,6 +783,12 @@ $('libMuscle').addEventListener('change', renderLibrary);
 $('libEquip').addEventListener('change', renderLibrary);
 
 /* ================= WORKOUT LOGGER ================= */
+function coachLine(e){
+  const lp=lastPerf(e.name); if(!lp) return '<p class="last-perf">🎯 First time logging this — set your baseline!</p>';
+  const prev = lp.bestW?`${lp.bestW}kg × ${lp.bestReps}`:(e.timeMin?`${lp.bestReps}s`:`${lp.bestReps} reps`);
+  const goal = e.timeMin?`hold ${lp.bestReps+5}s`:lp.bestW?`match ${lp.bestW}kg × ${lp.bestReps+1}`:`aim ${lp.bestReps+1}+ reps`;
+  return `<p class="last-perf">🎯 Last time (${fmtDate(lp.date)}): ${lp.sets} sets · best ${prev} — today: <b>${goal}</b></p>`;
+}
 function startWorkout(dayId){
   const day=state.plan.find(dd=>dd.id===dayId); if(!day) return;
   currentWorkout={dayId, title:day.title, exercises:day.exercises.map(e=>({...e, log:Array.from({length:e.sets},()=>({weight:'',reps:'',done:false}))}))};
@@ -759,6 +803,7 @@ function renderWorkoutModal(){
     const target = e.timeMin ? `${e.timeMin}–${e.timeMax}s` : `${e.repsMin}–${e.repsMax} reps`;
     return `
     <div class="wm-ex">${exImg(e.name,'wm-img')}<h4 class="ex-link" onclick="openExDetail('${esc(e.name)}')">${ei+1}. ${esc(e.name)} ›</h4><p class="cue">${esc(e.cue)} · Target ${target} · Rest ${e.rest}s</p>
+    ${coachLine(e)}
     ${e.log.map((s,si)=>{ total++; if(s.done) done++; return `
       <div class="set-row ${s.done?'done':''}">
         <span class="set-num">${si+1}</span>
@@ -791,9 +836,12 @@ async function finishWorkout(){
   if(!setsDone){ toast('Complete at least one set first'); return; }
   const entry={id:'w'+Date.now(), date:todayStr(), planDayId:currentWorkout.dayId, title:currentWorkout.title, volume:Math.round(volume), sets:setsDone,
     detail:currentWorkout.exercises.map(e=>({name:e.name, log:e.log.filter(s=>s.done).map(s=>({w:+s.weight||0,r:+s.reps||0}))}))};
+  const prev=[...state.workouts].filter(w=>w.title===currentWorkout.title && w.date<todayStr()).sort((a,b)=>b.date.localeCompare(a.date))[0];
   state.workouts.push(entry);
   saveAll(); closeWorkout(); confetti();
-  toast(`🎉 Workout complete! ${setsDone} sets · ${Math.round(volume).toLocaleString()} kg volume`);
+  let debrief=' First session logged — baseline set! 📌';
+  if(prev&&prev.volume>0){ const d=Math.round((entry.volume/prev.volume-1)*100); debrief=` ${d>=0?'📈 Volume up '+d+'%':'📉 Volume '+d+'%'} vs ${fmtDate(prev.date)} — ${d>=0?'keep stacking!':'we go again.'}`; }
+  toast(`🎉 ${setsDone} sets · ${Math.round(volume).toLocaleString()} kg volume.${debrief} Coach: check tomorrow's mission in the morning!`);
   renderAll();
   if(cloudReady()) await guard(upsertWorkoutRow(entry));
 }
@@ -822,6 +870,7 @@ function renderProgress(){
   for(let i=27;i>=0;i--){ const dd=new Date(Date.now()-i*864e5); const ds=dd.toISOString().slice(0,10);
     cells+=`<div class="cons-day"><div class="cons-cell ${done.has(ds)?'hit':''}">${done.has(ds)?'✓':''}</div>${dd.getDate()}</div>`; }
   $('consistency').innerHTML=`<div class="cons-grid">${cells}</div><p class="muted small" style="margin-top:10px">${state.workouts.filter(w=>w.date>=new Date(Date.now()-28*864e5).toISOString().slice(0,10)).length} workouts in the last 28 days</p>`;
+  renderWeeklyReview();
   $('measureTable').querySelector('tbody').innerHTML=[...ms].reverse().map(m=>`
     <tr><td>${fmtDate(m.date)}</td><td>${m.weight??'—'}</td><td>${m.chest??'—'}</td><td>${m.waist??'—'}</td><td>${m.arms??'—'}</td><td>${m.thighs??'—'}</td><td>${m.hips??'—'}</td>
     <td><button class="del-btn" onclick="deleteMeasure('${m.date}')">Delete</button></td></tr>`).join('') || '<tr><td colspan="8" class="muted">No measurements yet.</td></tr>';
@@ -906,7 +955,7 @@ function renderProfile(){
   el.innerHTML=Object.keys(FOCUS_LABELS).map(m=>`<button type="button" class="chip ${p.focus.includes(m)?'on':''}" data-m="${m}">${FOCUS_LABELS[m]}</button>`).join('');
   el.querySelectorAll('.chip').forEach(c=>c.addEventListener('click',()=>{
     const m=c.dataset.m, i=p.focus.indexOf(m);
-    if(i>=0) p.focus.splice(i,1); else { if(p.focus.length>=3){ toast('Max 3 focus muscles'); return; } p.focus.push(m); }
+    if(i>=0) p.focus.splice(i,1); else { if(p.focus.length>=7){ toast('Max 7 focus muscles'); return; } p.focus.push(m); }
     c.classList.toggle('on');
   }));
   const acc=$('accountCard');
@@ -977,7 +1026,7 @@ function renderAll(){ renderDashboard(); renderPhoto(); renderPlan(); renderProg
 function initOnboardingWidgets(){
   segInit('obSex','sex'); segInit('obGoal','goal'); segInit('obLevel','level'); segInit('obEquip','equip'); segInit('obDays','days'); segInit('obSplit','split');
   $('obGoal').querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{ ob.goal=b.dataset.v; }));
-  chipInit($('obFocus'), ob.focus, 3);
+  chipInit($('obFocus'), ob.focus, 7);
   $('libMuscle').innerHTML='<option value="">All muscles</option>'+MUSCLES.map(m=>`<option>${m}</option>`).join('');
   $('libEquip').innerHTML='<option value="">All equipment</option><option value="gym">Gym</option><option value="dumbbells">Dumbbells</option><option value="calisthenics">Calisthenics</option><option value="bodyweight">Bodyweight</option>';
 }
