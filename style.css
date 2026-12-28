@@ -320,3 +320,13 @@ canvas{width:100%;display:block}
 .face-bar i{display:block;height:100%;background:linear-gradient(90deg,#8fbf2e,var(--lime));border-radius:999px;transition:width .6s ease}
 .bottom-nav button span{font-size:1.05rem}
 .looks-strip{display:flex;align-items:center;justify-content:space-between;gap:12px;background:linear-gradient(135deg,rgba(200,245,66,.10),rgba(200,245,66,.02));border-color:rgba(200,245,66,.35)}
+/* ---- Future Self ---- */
+.future-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+.future-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:4px}
+.future-grid figure{margin:0;background:var(--bg2);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.future-grid figure.after{border-color:rgba(200,245,66,.5)}
+.future-grid img{width:100%;aspect-ratio:1;object-fit:cover;display:block}
+.future-grid figcaption{padding:8px 10px;font-size:.8rem;font-weight:600;text-align:center;color:var(--muted)}
+.future-grid figure.after figcaption{color:var(--lime)}
+.future-pending{display:flex;align-items:center;gap:12px;margin:4px 0 12px}
+.future-pending img{width:76px;height:76px;border-radius:14px;object-fit:cover;border:1px solid var(--line)}
