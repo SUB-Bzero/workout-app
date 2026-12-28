@@ -305,3 +305,18 @@ canvas{width:100%;display:block}
   .quick-log{grid-template-columns:1fr}
   .analysis-grid{grid-template-columns:1fr 1fr}
 }
+
+/* ---- LookMax ---- */
+.habit-list{margin-top:8px}
+.habit-row{display:flex;align-items:center;gap:12px;padding:13px 12px;border:1px solid var(--line);border-radius:14px;margin-bottom:8px;cursor:pointer;transition:border-color .2s,background .2s;position:relative}
+.habit-row:hover{border-color:var(--lime)}
+.habit-row input{width:20px;height:20px;accent-color:var(--lime);flex:none;cursor:pointer}
+.habit-main{display:flex;flex-direction:column;gap:2px;font-weight:600;font-size:.95rem}
+.habit-main small{font-weight:400;color:var(--muted);font-size:.78rem;line-height:1.35}
+.habit-row.done{background:rgba(200,245,66,.07);border-color:var(--lime)}
+.habit-row.done .habit-main{opacity:.85}
+.streak-badge{background:rgba(200,245,66,.12);border:1px solid var(--lime);color:var(--lime);font-weight:700;border-radius:999px;padding:4px 12px;font-size:.85rem}
+.face-bar{height:10px;background:var(--bg2);border:1px solid var(--line);border-radius:999px;overflow:hidden;margin-top:10px}
+.face-bar i{display:block;height:100%;background:linear-gradient(90deg,#8fbf2e,var(--lime));border-radius:999px;transition:width .6s ease}
+.bottom-nav button span{font-size:1.05rem}
+.looks-strip{display:flex;align-items:center;justify-content:space-between;gap:12px;background:linear-gradient(135deg,rgba(200,245,66,.10),rgba(200,245,66,.02));border-color:rgba(200,245,66,.35)}
