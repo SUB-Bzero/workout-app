@@ -160,6 +160,7 @@
       </div>
 
       <div id="todayWorkout"></div>
+      <div id="looksStrip"></div>
       <div id="coachCard"></div>
 
       <div class="grid2">
@@ -305,6 +306,34 @@
       </div>
     </section>
 
+    <!-- LOOKMAX -->
+    <section id="view-looks" class="view hidden">
+      <h1 class="view-title">✨ LookMax</h1>
+      <p class="view-sub">Muscle is built in the gym — <b>looks</b> are built in the boring daily reps. Habits, posture, and leaning out. This is the section that makes people ask what changed.</p>
+
+      <div class="card coach-card" id="looksCoach"></div>
+
+      <div class="card">
+        <div class="card-head"><h3>🔥 Today's habits</h3><span class="streak-badge" id="habitStreakBadge">🔥 0</span></div>
+        <p class="muted small" id="habitDateBadge"></p>
+        <div id="habitList" class="habit-list"></div>
+        <div id="habitStats"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h3>🙂 Face definition tracker</h3></div>
+        <p class="muted small">Your jawline shows up as body-fat drops. This projects when — from your weight &amp; waist trend (log them in Progress).</p>
+        <div id="faceTracker" style="margin-top:10px"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h3>🧍 5-minute posture protocol</h3></div>
+        <p class="muted small">Rounded shoulders + forward neck hide your jaw, chest and traps. Do this daily — zero equipment, right now. It doubles as a perfect warm-up.</p>
+        <div id="postureList" style="margin-top:10px"></div>
+        <button class="btn-primary" style="width:100%;margin-top:12px" onclick="startPostureRoutine()">▶ Start posture protocol</button>
+      </div>
+    </section>
+
     <!-- PROFILE -->
     <section id="view-profile" class="view hidden">
       <h1 class="view-title">👤 Profile &amp; Goals</h1>
@@ -354,6 +383,7 @@
     <button data-view="dashboard" class="on" onclick="showView('dashboard')"><span>🏠</span>Today</button>
     <button data-view="photo" onclick="showView('photo')"><span>📸</span>Photo</button>
     <button data-view="plan" onclick="showView('plan')"><span>🏋️</span>Plan</button>
+    <button data-view="looks" onclick="showView('looks')"><span>✨</span>Looks</button>
     <button data-view="progress" onclick="showView('progress')"><span>📈</span>Progress</button>
     <button data-view="profile" onclick="showView('profile')"><span>👤</span>Profile</button>
   </nav>

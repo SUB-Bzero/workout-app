@@ -2,7 +2,7 @@
 'use strict';
 
 /* ================= DATA ================= */
-const MUSCLES = ['Chest','Back','Legs','Shoulders','Arms','Core','Glutes','Full Body'];
+const MUSCLES = ['Chest','Back','Legs','Shoulders','Arms','Core','Glutes','Full Body','Posture'];
 const FOCUS_LABELS = {Chest:'🫁 Chest',Back:'🦾 Back',Legs:'🦵 Legs',Shoulders:'🏋️ Shoulders',Arms:'💪 Arms',Core:'🧱 Core',Glutes:'🍑 Glutes'};
 
 const EXERCISES = [
@@ -88,6 +88,10 @@ const EXERCISES = [
   {name:'Back Extension',muscle:'Back',equip:'bodyweight',diff:'beginner',cue:'Lie face down, lift chest and ribs off the floor, squeeze the mid-back.'},
   {name:'Reverse Snow Angel',muscle:'Back',equip:'bodyweight',diff:'beginner',cue:'Face down, sweep straight arms from hips to overhead without touching down.'},
   {name:'Prone Swimmer',muscle:'Back',equip:'bodyweight',diff:'intermediate',cue:'Face down, flutter straight arms up and down like swimming, chest lifted.'},
+  // Posture & looks
+  {name:'Chin Tucks',muscle:'Posture',equip:'bodyweight',diff:'beginner',cue:'Glide your chin straight back (double-chin motion), hold 3s. Fixes forward neck.'},
+  {name:'Thoracic Extension',muscle:'Posture',equip:'bodyweight',diff:'beginner',cue:'Lie over a rolled towel at mid-back, let the chest open over it, arms overhead.'},
+  {name:'Doorway Chest Stretch',muscle:'Posture',equip:'bodyweight',diff:'beginner',cue:'Forearm on a door frame, step through, open the chest. 30s per side.'},
 ];
 const EXBYNAME = {};
 EXERCISES.forEach(e=>EXBYNAME[e.name]=e);
@@ -184,6 +188,19 @@ function perfFor(name, sinceDays=21){
   });
   return hits;
 }
+/* ---- Level gating: beginners earn hard moves through chains, never start with them ---- */
+const DIFF_RANK = {beginner:1, intermediate:2, advanced:3};
+const LEVEL_MAX = {beginner:1, intermediate:2, advanced:3};
+function gateExercise(e, p){
+  const max = LEVEL_MAX[p.level] || 2;
+  if((DIFF_RANK[e.diff]||3) <= max) return e;
+  const ci = chainInfo(e.name);
+  if(ci){
+    for(const n of ci.chain){ const m=EXBYNAME[n]; if(m && (DIFF_RANK[m.diff]||3)<=max && equipAllowed(m,p.equip)) return m; }
+  }
+  const alts = EXERCISES.filter(x=>x.muscle===e.muscle && x.name!==e.name && (DIFF_RANK[x.diff]||3)<=max && equipAllowed(x,p.equip) && !chainInfo(x.name));
+  return alts.length ? alts[0] : e;
+}
 function evalChainStep(name, target){ /* +1 promote, -1 demote, 0 stay */
   const ci=chainInfo(name); if(!ci || target==null) return 0;
   const hits=perfFor(name); if(hits.length<2) return 0;
@@ -196,8 +213,8 @@ function evalChainStep(name, target){ /* +1 promote, -1 demote, 0 stay */
 }
 
 /* ================= STATE ================= */
-const LS = {profile:'pulse_profile_v1',photos:'pulse_photos_v1',logs:'pulse_logs_v1',measures:'pulse_measures_v1',plan:'pulse_plan_v1',workouts:'pulse_workouts_v1',offline:'pulse_offline_mode'};
-let state = {profile:null, photos:[], logs:[], measures:[], plan:null, workouts:[]};
+const LS = {profile:'pulse_profile_v1',photos:'pulse_photos_v1',logs:'pulse_logs_v1',measures:'pulse_measures_v1',plan:'pulse_plan_v1',workouts:'pulse_workouts_v1',habits:'pulse_habits_v1',offline:'pulse_offline_mode'};
+let state = {profile:null, photos:[], logs:[], measures:[], plan:null, workouts:[], habits:[]};
 let pendingPhoto = null, currentWorkout = null, logMode = 'weight', camStream = null, restInt = null;
 let client = null, user = null, pendingName = null, localSnapshot = null;
 
@@ -209,6 +226,8 @@ function loadState(){
     state.measures = JSON.parse(localStorage.getItem(LS.measures)) || [];
     state.plan = JSON.parse(localStorage.getItem(LS.plan)) || null;
     state.workouts = JSON.parse(localStorage.getItem(LS.workouts)) || [];
+    state.habits = JSON.parse(localStorage.getItem(LS.habits)) || [];
+    if(!Array.isArray(state.habits)) state.habits = [];
   }catch(e){ /* fresh */ }
 }
 function saveAll(){
@@ -218,6 +237,7 @@ function saveAll(){
   localStorage.setItem(LS.measures, JSON.stringify(state.measures));
   localStorage.setItem(LS.plan, JSON.stringify(state.plan));
   localStorage.setItem(LS.workouts, JSON.stringify(state.workouts));
+  localStorage.setItem(LS.habits, JSON.stringify(state.habits));
 }
 const $ = id => document.getElementById(id);
 const todayStr = () => new Date().toISOString().slice(0,10);
@@ -264,6 +284,7 @@ async function syncAll(){
     for(const m of state.measures) await upsertMeasureRow(m);
     for(const w of state.workouts) await upsertWorkoutRow(w);
     for(const p of state.photos) await upsertPhotoRow(p);
+    for(const h of state.habits) await client.from('habits').upsert({id:user.id+':'+h.date,user_id:user.id,date:h.date,items:h.items});
     setSync('synced');
   }catch(e){ console.warn('sync failed',e); setSync('offline'); }
 }
@@ -278,12 +299,13 @@ function guard(promise, quiet){
 async function loadFromCloud(){
   if(!cloudReady()) return;
   setSync('syncing');
-  const [prof, pho, mea, wor, pln] = await Promise.all([
+  const [prof, pho, mea, wor, pln, hab] = await Promise.all([
     client.from('profiles').select('*').eq('user_id',user.id).maybeSingle(),
     client.from('photos').select('*').eq('user_id',user.id).order('date'),
     client.from('measurements').select('*').eq('user_id',user.id).order('date'),
     client.from('workouts').select('*').eq('user_id',user.id).order('date'),
     client.from('plans').select('*').eq('user_id',user.id).maybeSingle(),
+    client.from('habits').select('*').eq('user_id',user.id).order('date'),
   ]);
   if(prof.data){
     state.profile = {name:prof.data.name||'Athlete',age:prof.data.age||28,sex:prof.data.sex||'male',goal:prof.data.goal||'muscle',
@@ -294,13 +316,17 @@ async function loadFromCloud(){
   state.measures = (mea.data||[]).map(r=>({id:r.date,date:r.date,weight:r.weight,chest:r.chest,waist:r.waist,arms:r.arms,thighs:r.thighs,hips:r.hips}));
   state.workouts = (wor.data||[]).map(r=>({id:r.id,date:r.date,planDayId:r.plan_day_id,title:r.title,volume:r.volume,sets:r.sets,detail:r.detail||[]}));
   state.plan = pln.data?.plan || null;
-  if(!state.plan && state.profile) state.plan = generatePlan(state.profile);
+  state.habits = (hab.data||[]).map(r=>({id:r.id,date:r.date,items:Array.isArray(r.items)?r.items:[]}));
+  if(state.profile && (!state.plan || planNeedsRebuild(state.profile))){
+    state.plan = generatePlan(state.profile);
+    if(cloudReady()) upsertPlanRow();
+  }
   saveAll();
 }
 function hasLocalData(){ return !!(localSnapshot && localSnapshot.profile); }
 async function pushLocalToCloud(){
   state = JSON.parse(JSON.stringify(localSnapshot));
-  if(!state.plan) state.plan = generatePlan(state.profile);
+  if(!state.plan || planNeedsRebuild(state.profile)) state.plan = generatePlan(state.profile);
   saveAll(); await syncAll();
   toast('☁️ Imported your local data into your account');
 }
@@ -318,7 +344,7 @@ function showAuthScreen(){
 function enterLocalApp(){
   $('authScreen').classList.add('hidden'); $('onboarding').classList.add('hidden');
   $('app').classList.remove('hidden');
-  if(!state.plan && state.profile) state.plan = generatePlan(state.profile);
+  if(state.profile && (!state.plan || planNeedsRebuild(state.profile))) state.plan = generatePlan(state.profile);
   setSync(cloudReady()?'synced':'local');
   renderAll();
 }
@@ -513,24 +539,27 @@ function segVal(id){ const b=$(id).querySelector('button.on'); return b?b.datase
 /* ================= PLAN GENERATOR ================= */
 function pickExercises(muscles, equip, count, used, opts={}){
   const inPool = e => equipAllowed(e, equip);
-  const pool = EXERCISES.filter(e=>muscles.includes(e.muscle) && inPool(e));
+  const maxRank = LEVEL_MAX[opts.level] || 2;
+  const pool = EXERCISES.filter(e=>muscles.includes(e.muscle) && inPool(e) && (DIFF_RANK[e.diff]||3)<=maxRank);
   const rng = opts.rng || (()=>0); // deterministic by default; Math.random when shuffling
   const avoid = opts.avoid || new Set();
   const sorted = pool.slice().sort((a,b)=> (a.equip===equip?-1:0)-(b.equip===equip?-1:0));
   const out=[]; const seen=new Set(used||[]);
+  const perMuscle={}; const cap = Math.max(2, Math.ceil(count/3)); // spread the day across muscles
   // pass 1: prefer fresh exercises not in the previous program (monthly variety), respecting equip order
   for(const pass of [0,1,2]){
     for(const e of sorted){
       if(out.length>=count) break;
       if(seen.has(e.name)) continue;
+      if(pass<2 && (perMuscle[e.muscle]||0)>=cap) continue;
       if(pass===0 && (avoid.has(e.name) || e.equip!==equip && equip!=='gym')) continue;
       if(pass===1 && avoid.has(e.name)) continue;
       if(pass===2 && rng()>=0.85) continue;
-      out.push(e); seen.add(e.name);
+      out.push(e); seen.add(e.name); perMuscle[e.muscle]=(perMuscle[e.muscle]||0)+1;
     }
     if(out.length>=count) break;
   }
-  if(out.length<count) for(const e of EXERCISES){ if(out.length>=count) break; if(!seen.has(e.name)){ out.push(e); seen.add(e.name);} }
+  if(out.length<count) for(const e of EXERCISES){ if(out.length>=count) break; if(!seen.has(e.name) && muscles.includes(e.muscle) && inPool(e) && (DIFF_RANK[e.diff]||3)<=maxRank){ out.push(e); seen.add(e.name);} }
   return out;
 }
 function generatePlan(p, opts={}){
@@ -547,15 +576,30 @@ function generatePlan(p, opts={}){
   return split.map((title,i)=>{
     const muscles = SPLIT_MUSCLES[title] || ['Full Body'];
     const ordered = [...p.focus.filter(f=>muscles.includes(f)), ...muscles.filter(m=>!p.focus.includes(m))];
-    const exs = pickExercises(ordered, p.equip, p.days>=5?5:6, used, {rng, avoid});
-    exs.forEach(e=>used.push(e.name));
+    const exs = pickExercises(ordered, p.equip, p.days>=5?5:6, used, {rng, avoid, level:p.level});
+    const gated=[]; const seenG=new Set();
+    for(const e of exs){
+      const ge=gateExercise(e,p);
+      if(!seenG.has(ge.name)){ gated.push(ge); seenG.add(ge.name); }
+    }
+    if(gated.length<3){
+      const fill=pickExercises(ordered, p.equip, gated.length+2, used.concat(gated.map(g=>g.name)), {rng, avoid, level:p.level});
+      for(const e of fill){ const ge=gateExercise(e,p); if(!seenG.has(ge.name)){ gated.push(ge); seenG.add(ge.name); } if(gated.length>=3) break; }
+    }
+    gated.forEach(e=>used.push(e.name));
     return {
       id:'d'+i, title, dayLabel:['Mon','Tue','Wed','Thu','Fri','Sat','Sun'][i]||'Day '+(i+1),
       focus: ordered.slice(0,3).join(' · '),
-      exercises: exs.map(e=>({name:e.name,muscle:e.muscle,equip:e.equip,cue:e.cue,sets,repsMin:e.iso?null:repsMinBase,repsMax:e.iso?null:repsMaxBase,
+      exercises: gated.map(e=>({name:e.name,muscle:e.muscle,equip:e.equip,cue:e.cue,diff:e.diff,sets,repsMin:e.iso?null:repsMinBase,repsMax:e.iso?null:repsMaxBase,
         timeMin:e.iso?e.tMin:null,timeMax:e.iso?e.tMax:null,rest:e.iso?Math.min(rest,60):rest})),
     };
   });
+  p.planMeta={v:2,level:p.level,goal:p.goal,equip:p.equip,days:p.days};
+}
+function planNeedsRebuild(p){
+  if(!p) return false;
+  const m=p.planMeta;
+  return !m || m.v!==2 || m.level!==p.level || m.goal!==p.goal || m.equip!==p.equip || m.days!==p.days;
 }
 /* Monthly program check: on a new 28-day cycle, promote/demote chained exercises
    by performance, swap ~30% of non-chained exercises for fresh stimulus. */
@@ -573,7 +617,10 @@ async function checkProgramCycle(){
       const ci=chainInfo(e.name);
       const nextName=ci.chain[ci.i+verdict];
       const next=EXBYNAME[nextName];
-      if(next && equipAllowed(next, p.equip) && nextName!==e.name){
+      // promotions are earned one rung at a time, but never leapfrog past level+1 (beginner → intermediate max)
+      const allowed = next && equipAllowed(next, p.equip) && nextName!==e.name
+        && (DIFF_RANK[next.diff]||3) <= (LEVEL_MAX[p.level]||2)+1;
+      if(allowed){
         repl[e.name]=next;
         (verdict===1?promotions:demotions).push({from:e.name,to:nextName});
         return;
@@ -582,7 +629,7 @@ async function checkProgramCycle(){
     // monthly variety for non-chained exercises (~30%)
     if(!chainInfo(e.name) && mulberry32(mc.cycle*7919 + e.name.length*131)()<0.3){
       const inPlan=new Set(state.plan.flatMap(dd=>dd.exercises.map(x=>x.name)));
-      const alts=EXERCISES.filter(x=>x.muscle===e.muscle && x.name!==e.name && !inPlan.has(x.name) && equipAllowed(x,p.equip) && !chainInfo(x.name));
+      const alts=EXERCISES.filter(x=>x.muscle===e.muscle && x.name!==e.name && !inPlan.has(x.name) && equipAllowed(x,p.equip) && !chainInfo(x.name) && (DIFF_RANK[x.diff]||3) <= (LEVEL_MAX[p.level]||2));
       if(alts.length){ const pick=alts[Math.floor(Math.random()*alts.length)]; repl[e.name]=pick; }
     }
   }));
@@ -604,6 +651,104 @@ async function regeneratePlan(){
   saveAll(); renderAll(); toast('↻ Fresh program generated — new exercise mix, month 1 restarts');
   await syncAll();
 }
+
+/* ================= LOOKMAX MODE ================= */
+const HABITS = [
+  {k:'sleep',l:'😴 Sleep 8 hours',d:'Growth hormone peaks in deep sleep — the #1 looks-max lever'},
+  {k:'water',l:'💧 Drink 3L water',d:'Skin hydration, kills false hunger, better lifts'},
+  {k:'mew',l:'🦷 Mew all day (tongue on palate)',d:'Jawline posture — teeth together, lips sealed, breathe through the nose'},
+  {k:'posture',l:'🧍 Posture check ×10',d:'Chin tuck + shoulders back, every time you pick up your phone'},
+  {k:'sun',l:'☀️ 20 min sunlight',d:'Vitamin D, circadian rhythm, healthy skin tone'},
+  {k:'nosugar',l:'🍭 Zero processed sugar',d:'Clear skin + fastest fat-loss accelerator'},
+  {k:'skincare',l:'🧼 Cleanse + moisturise + SPF',d:'Consistency beats expensive products'},
+  {k:'cold',l:'🚿 Finish your shower cold',d:'Circulation, alertness, one discipline rep before 9am'},
+];
+const LOOK_TIPS = [
+  'Jawline is made in the kitchen: your face sharpens as body-fat drops. Track weight + waist, the mirror follows.',
+  'Forward-neck posture costs you centimetres of visible jaw. Chin tucks daily = instant profile upgrade.',
+  'Photos: light from a window above eye level, jaw forward then slightly down — definition shows instantly.',
+  'Sleep is when your face recovers. 8 hours beats any cream on the market.',
+  'Rounded shoulders hide your chest and traps. The posture protocol opens you up in weeks.',
+  'Water + no sugar for 14 days and your skin tells you thank you.',
+  'Consistency is the whole secret: boring daily habits beat intense bursts. Streaks compound like interest.',
+];
+const POSTURE_ROUTINE = ['Chin Tucks','Wall Angels','Thoracic Extension','Doorway Chest Stretch','Dead Bug'];
+function todayHabit(){ const t=todayStr(); let h=state.habits.find(x=>x.date===t); if(!h){ h={id:t,date:t,items:[]}; state.habits.push(h); } return h; }
+function habitStreak(){
+  const done=new Set(state.habits.filter(h=>h.items.length>=5).map(h=>h.date));
+  let s=0; const d=new Date(); if(!done.has(todayStr())) d.setDate(d.getDate()-1);
+  while(done.has(d.toISOString().slice(0,10))){ s++; d.setDate(d.getDate()-1); }
+  return s;
+}
+function toggleHabit(k){
+  const h=todayHabit();
+  const i=h.items.indexOf(k);
+  if(i>=0) h.items.splice(i,1); else h.items.push(k);
+  saveAll(); renderLooks(); renderDashboard();
+  if(cloudReady()) guard(client.from('habits').upsert({id:user.id+':'+h.date,user_id:user.id,date:h.date,items:h.items}));
+  const all=HABITS.length===h.items.length;
+  if(all) confetti(), toast('✨ Perfect looks-max day! The grind is showing.');
+}
+function renderLooks(){
+  const p=state.profile; if(!p) return;
+  $('habitDateBadge').textContent = fmtDate(todayStr());
+  // habits
+  const h=todayHabit();
+  $('habitList').innerHTML = HABITS.map(x=>`
+    <label class="habit-row ${h.items.includes(x.k)?'done':''}">
+      <input type="checkbox" ${h.items.includes(x.k)?'checked':''} onchange="toggleHabit('${x.k}')">
+      <span class="habit-main">${x.l}<small>${x.d}</small></span>
+    </label>`).join('');
+  const streak=habitStreak();
+  $('habitStreakBadge').textContent = '🔥 '+streak;
+  const week=new Date(Date.now()-7*864e5).toISOString().slice(0,10);
+  const last7=state.habits.filter(x=>x.date>=week);
+  const avg=last7.length?Math.round(last7.reduce((s,x)=>s+x.items.length,0)/last7.length/ HABITS.length *100):0;
+  $('habitStats').innerHTML=`<div class="chart-stats"><span>Streak <b>${streak} day${streak===1?'':'s'}</b></span><span>Today <b>${h.items.length}/${HABITS.length}</b></span><span>7-day avg <b>${avg}%</b></span></div><p class="muted small" style="margin-top:10px">A day counts when 5+ habits are done. ${avg>=70?'Elite consistency — your face and frame are compounding 📈':'Aim for 70%+ — the mirror notices in 2 weeks.'}</p>`;
+  // coach look tip of the day
+  const tip=LOOK_TIPS[Math.floor(Date.now()/864e5)%LOOK_TIPS.length];
+  $('looksCoach').innerHTML=`<div class="card coach-card"><div class="coach-head"><div class="coach-avatar">🧑‍🏫</div><div><b class="coach-name">COACH PULSE</b><br><small class="muted">Looks-max tip of the day</small></div></div><p class="coach-msg">✨ ${tip}</p></div>`;
+  // face tracker
+  const ms=[...state.measures].sort((a,b)=>a.date.localeCompare(b.date));
+  const lastM=ms[ms.length-1];
+  const el=$('faceTracker');
+  if(!lastM||!lastM.weight){ el.innerHTML='<p class="muted">Log your weight + waist (Progress tab) and I\'ll project exactly when your face leans out.</p>'; }
+  else{
+    const w=lastM.weight, h=p.height||175;
+    const bmi=w/((h/100)**2);
+    let bf=null;
+    const waist=lastM.waist, chest=lastM.chest;
+    if(waist&&chest){ const ratio=waist/chest; bf=Math.round((p.sex==='male'?(ratio*38-14):(ratio*42-20))+(bmi-22)*0.6); bf=Math.max(6,Math.min(38,bf)); }
+    const targetBF = p.sex==='female'?21:13;
+    const wms=ms.filter(m=>m.weight);
+    let rate=0.5;
+    if(wms.length>=3){ const first=wms[0], lastW=wms[wms.length-1]; const weeks=Math.max(1,(new Date(lastW.date)-new Date(first.date))/(7*864e5)); rate=(first.weight-lastW.weight)/weeks; }
+    if(bf!=null){
+      const kgToLose=Math.max(0,(bf-targetBF)/100*w);
+      const weeks=rate>0.05?Math.ceil(kgToLose/rate):null;
+      const prog=Math.max(0,Math.min(100,Math.round((1-Math.max(0,bf-targetBF)/Math.max(1,(30-targetBF)))*100)));
+      el.innerHTML=`<div class="chart-stats"><span>Body fat <b>${bf}%</b></span><span>Rate <b>${rate>0?'-'+rate.toFixed(1):'+'+Math.abs(rate).toFixed(1)} kg/wk</b></span><span>Goal <b>${targetBF}%</b></span></div>
+      <div class="face-bar"><i style="width:${prog}%"></i></div>
+      <p class="coach-msg" style="margin-top:10px">${bf<=targetBF?`🎯 <b>You're at jawline territory (${bf}% BF).</b> Now it's posture + photography — and the habits panel.`:weeks?`Estimated <b>${weeks} week${weeks===1?'':'s'}</b> to visible jawline definition at your current pace (~${kgToLose.toFixed(1)} kg to go). ${rate<=0.05?'Start a slight deficit — Coach\'s calorie target in your analysis is your guide.':'Keep going exactly as you are.'}`:'Weigh in 2+ times to project your face-lean timeline.'}</p>`;
+    } else el.innerHTML='<p class="muted">Add waist + chest measurements to unlock the face-lean projection.</p>';
+  }
+  // posture routine
+  $('postureList').innerHTML=POSTURE_ROUTINE.map(n=>{ const e=EXBYNAME[n]; if(!e) return ''; return `
+    <div class="ex-row">${exImg(n,'ex-thumb')}
+      <div class="ex-info"><b class="ex-link" onclick="openExDetail('${esc(n)}')">${esc(n)} ›</b><small>${esc(e.cue)}</small></div>
+    </div>`; }).join('');
+}
+function startRoutine(title, names){
+  const p=state.profile; if(!p) return;
+  const holds={'Thoracic Extension':[30,45],'Doorway Chest Stretch':[30,45],'Wall Angels':[20,40],'Chin Tucks':[30,45]};
+  const exercises=names.map(n=>{ const e=EXBYNAME[n]; if(!e) return null;
+    const hold=holds[n];
+    return {name:e.name,muscle:e.muscle,equip:e.equip,cue:e.cue,sets:hold?2:2,repsMin:hold?null:10,repsMax:hold?null:15,timeMin:hold?hold[0]:null,timeMax:hold?hold[1]:null,rest:30}; }).filter(Boolean);
+  currentWorkout={dayId:'look', title, exercises:exercises.map(e=>({...e, log:Array.from({length:e.sets},()=>({weight:'',reps:'',done:false}))}))};
+  $('wmTitle').textContent=title; $('wmSub').textContent='Boring daily reps — posture is a habit, not a workout';
+  renderWorkoutModal(); $('workoutModal').classList.remove('hidden');
+}
+function startPostureRoutine(){ startRoutine('🧍 Posture Protocol', POSTURE_ROUTINE); }
 
 /* ================= COACH PULSE (personal trainer) ================= */
 function lastPerf(name){
@@ -696,6 +841,16 @@ function renderDashboard(){
   $('proteinBox').innerHTML = `🥩 <b>${prot}g protein/day</b> · 🔥 <b>${cals} kcal</b> target<br><span class="muted">${GOAL_INFO[p.goal].note}</span>`;
   drawLineChart($('dashChart'), ms.filter(m=>m.weight).map(m=>({x:m.date,y:m.weight})), '#C8F542');
   $('dashChartNote').textContent = ms.length>=2 ? `${ms[0].weight} → ${last.weight} kg` : '';
+  // LookMax strip on dashboard
+  const lookStrip=$('looksStrip');
+  if(lookStrip){
+    const hs=habitStreak(); const h=todayHabit();
+    const missing=HABITS.length-h.items.length;
+    lookStrip.innerHTML = `<div class="card looks-strip">
+      <div><b>✨ LookMax</b><br><small class="muted">${hs>0?`🔥 ${hs}-day streak · `:''}${missing===0?'All habits done today — elite.':missing+' habits left today'}</small></div>
+      <button class="btn-dark" onclick="showView('looks')">Open ✨</button>
+    </div>`;
+  }
   renderCoach();
 }
 function estimateCalories(p){
@@ -901,7 +1056,23 @@ function renderPlan(){
 async function swapExercise(dayId, idx){
   const day=state.plan.find(dd=>dd.id===dayId); if(!day) return;
   const cur=day.exercises[idx];
-  const alts=EXERCISES.filter(e=>e.muscle===cur.muscle && e.name!==cur.name && (e.equip===state.profile.equip||e.equip==='bodyweight'));
+  const max = LEVEL_MAX[state.profile.level] || 2;
+  const ci=chainInfo(cur.name);
+  if(ci){ // chained exercises swap UP/DOWN the chain, never sideways to something harder
+    const curEx=EXBYNAME[cur.name]||cur;
+    const rank=(DIFF_RANK[curEx.diff]||3);
+    const step = rank>=max ? -1 : 1;
+    const nextName = ci.chain[ci.i+step];
+    const next = nextName?EXBYNAME[nextName]:null;
+    if(next && equipAllowed(next,state.profile.equip)){
+      day.exercises[idx]={...cur,name:next.name,cue:next.cue,equip:next.equip,diff:next.diff};
+      saveAll(); renderPlan(); toast(step===1?`⇄ Stepped up to ${next.name} — earn it!`:`⇄ Eased to ${next.name}`);
+      await syncAll(); return;
+    }
+    toast('This is already the right level for you — beat it twice and Coach promotes you');
+    return;
+  }
+  const alts=EXERCISES.filter(e=>e.muscle===cur.muscle && e.name!==cur.name && (DIFF_RANK[e.diff]||3)<=max && (e.equip===state.profile.equip||e.equip==='bodyweight'));
   if(!alts.length){ toast('No alternative for this muscle with your equipment'); return; }
   const next=alts[Math.floor(Math.random()*alts.length)];
   day.exercises[idx]={...cur,name:next.name,cue:next.cue,equip:next.equip};
@@ -1160,8 +1331,9 @@ function showView(name){
   if(name==='dashboard') renderDashboard();
   if(name==='plan') renderPlan();
   if(name==='profile') renderProfile();
+  if(name==='looks') renderLooks();
 }
-function renderAll(){ renderDashboard(); renderPhoto(); renderPlan(); renderProgress(); renderProfile(); checkProgramCycle(); }
+function renderAll(){ renderDashboard(); renderPhoto(); renderPlan(); renderProgress(); renderProfile(); renderLooks(); checkProgramCycle(); }
 
 function initOnboardingWidgets(){
   segInit('obSex','sex'); segInit('obGoal','goal'); segInit('obLevel','level'); segInit('obEquip','equip'); segInit('obDays','days'); segInit('obSplit','split');
