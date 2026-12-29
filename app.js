@@ -213,8 +213,8 @@ function evalChainStep(name, target){ /* +1 promote, -1 demote, 0 stay */
 }
 
 /* ================= STATE ================= */
-const LS = {profile:'pulse_profile_v1',photos:'pulse_photos_v1',logs:'pulse_logs_v1',measures:'pulse_measures_v1',plan:'pulse_plan_v1',workouts:'pulse_workouts_v1',habits:'pulse_habits_v1',offline:'pulse_offline_mode'};
-let state = {profile:null, photos:[], logs:[], measures:[], plan:null, workouts:[], habits:[]};
+const LS = {profile:'pulse_profile_v1',photos:'pulse_photos_v1',logs:'pulse_logs_v1',measures:'pulse_measures_v1',plan:'pulse_plan_v1',workouts:'pulse_workouts_v1',habits:'pulse_habits_v1',future:'pulse_future_v1',offline:'pulse_offline_mode'};
+let state = {profile:null, photos:[], logs:[], measures:[], plan:null, workouts:[], habits:[], future:[]};
 let pendingPhoto = null, currentWorkout = null, logMode = 'weight', camStream = null, restInt = null;
 let client = null, user = null, pendingName = null, localSnapshot = null;
 
@@ -228,6 +228,8 @@ function loadState(){
     state.workouts = JSON.parse(localStorage.getItem(LS.workouts)) || [];
     state.habits = JSON.parse(localStorage.getItem(LS.habits)) || [];
     if(!Array.isArray(state.habits)) state.habits = [];
+    state.future = JSON.parse(localStorage.getItem(LS.future)) || [];
+    if(!Array.isArray(state.future)) state.future = [];
   }catch(e){ /* fresh */ }
 }
 function saveAll(){
@@ -238,6 +240,7 @@ function saveAll(){
   localStorage.setItem(LS.plan, JSON.stringify(state.plan));
   localStorage.setItem(LS.workouts, JSON.stringify(state.workouts));
   localStorage.setItem(LS.habits, JSON.stringify(state.habits));
+  localStorage.setItem(LS.future, JSON.stringify(state.future.slice(-2)));
 }
 const $ = id => document.getElementById(id);
 const todayStr = () => new Date().toISOString().slice(0,10);
@@ -284,6 +287,7 @@ async function syncAll(){
     for(const m of state.measures) await upsertMeasureRow(m);
     for(const w of state.workouts) await upsertWorkoutRow(w);
     for(const p of state.photos) await upsertPhotoRow(p);
+    for(const f of state.future) await upsertFutureRow(f);
     for(const h of state.habits) await client.from('habits').upsert({id:user.id+':'+h.date,user_id:user.id,date:h.date,items:h.items});
     setSync('synced');
   }catch(e){ console.warn('sync failed',e); setSync('offline'); }
@@ -299,13 +303,14 @@ function guard(promise, quiet){
 async function loadFromCloud(){
   if(!cloudReady()) return;
   setSync('syncing');
-  const [prof, pho, mea, wor, pln, hab] = await Promise.all([
+  const [prof, pho, mea, wor, pln, hab, fut] = await Promise.all([
     client.from('profiles').select('*').eq('user_id',user.id).maybeSingle(),
     client.from('photos').select('*').eq('user_id',user.id).order('date'),
     client.from('measurements').select('*').eq('user_id',user.id).order('date'),
     client.from('workouts').select('*').eq('user_id',user.id).order('date'),
     client.from('plans').select('*').eq('user_id',user.id).maybeSingle(),
     client.from('habits').select('*').eq('user_id',user.id).order('date'),
+    client.from('future_self').select('*').eq('user_id',user.id).order('date',{ascending:false}).limit(5),
   ]);
   if(prof.data){
     state.profile = {name:prof.data.name||'Athlete',age:prof.data.age||28,sex:prof.data.sex||'male',goal:prof.data.goal||'muscle',
@@ -317,6 +322,7 @@ async function loadFromCloud(){
   state.workouts = (wor.data||[]).map(r=>({id:r.id,date:r.date,planDayId:r.plan_day_id,title:r.title,volume:r.volume,sets:r.sets,detail:r.detail||[]}));
   state.plan = pln.data?.plan || null;
   state.habits = (hab.data||[]).map(r=>({id:r.id,date:r.date,items:Array.isArray(r.items)?r.items:[]}));
+  state.future = (fut.data||[]).map(r=>({id:r.id,date:r.date,sourceDataUrl:r.source_data_url,resultDataUrl:r.result_data_url,note:r.note})).sort((a,b)=>a.date.localeCompare(b.date));
   if(state.profile && (!state.plan || planNeedsRebuild(state.profile))){
     state.plan = generatePlan(state.profile);
     if(cloudReady()) upsertPlanRow();
@@ -737,6 +743,7 @@ function renderLooks(){
     <div class="ex-row">${exImg(n,'ex-thumb')}
       <div class="ex-info"><b class="ex-link" onclick="openExDetail('${esc(n)}')">${esc(n)} ›</b><small>${esc(e.cue)}</small></div>
     </div>`; }).join('');
+  renderFuture();
 }
 function startRoutine(title, names){
   const p=state.profile; if(!p) return;
@@ -749,6 +756,73 @@ function startRoutine(title, names){
   renderWorkoutModal(); $('workoutModal').classList.remove('hidden');
 }
 function startPostureRoutine(){ startRoutine('🧍 Posture Protocol', POSTURE_ROUTINE); }
+
+/* ---- Future Self: photo → AI projection of what the protocol builds ---- */
+const FUTURE_NOTE = 'Sharper jawline, upright neck, clear skin, healthy glow — what weeks of the protocol + daily habits build on your frame. AI projection for motivation; nobody sees these but you.';
+function wireFutureInput(id){
+  const el=$(id); if(!el) return;
+  el.addEventListener('change', e=>{
+    const f=e.target.files[0]; if(!f) return;
+    const r=new FileReader();
+    r.onload=()=>handleFutureFile(r.result);
+    r.readAsDataURL(f);
+    e.target.value='';
+  });
+}
+function futureInputsHTML(){ return `
+  <label class="btn-primary file-btn">📷 Take photo<input type="file" id="futureCamInput" accept="image/*" capture="environment" hidden></label>
+  <label class="btn-ghost file-btn">🖼️ From gallery<input type="file" id="futureGalInput" accept="image/*" hidden></label>`; }
+function wireFutureInputs(){ wireFutureInput('futureCamInput'); wireFutureInput('futureGalInput'); }
+async function handleFutureFile(dataUrl){
+  if(!state.profile) return;
+  const compressed=await compressImage(dataUrl, 720, 0.8);
+  const date=todayStr();
+  const id=(user? user.id : 'local')+':'+date;
+  const row={id, date, sourceDataUrl:compressed, resultDataUrl:null, note:null};
+  const i=state.future.findIndex(x=>x.date===date);
+  if(i>=0) state.future[i]=row; else state.future.push(row);
+  saveAll(); renderLooks();
+  toast('🔮 Submitted! Coach is conjuring your future self…');
+  if(cloudReady()){ await guard(upsertFutureRow(row)); }
+  else toast('📴 Saved on this device — sign in so Coach\'s lab can reach it');
+}
+function upsertFutureRow(row){
+  if(!cloudReady()) return Promise.resolve();
+  return client.from('future_self').upsert({id:row.id,user_id:user.id,date:row.date,source_data_url:row.sourceDataUrl,result_data_url:row.resultDataUrl||null,status:row.resultDataUrl?'done':'pending',note:row.note||null});
+}
+async function checkFutureLab(){
+  if(!cloudReady()){ toast('📴 Sign in so Coach can deliver your projection'); return; }
+  setSync('syncing');
+  try{
+    const {data,error}=await client.from('future_self').select('*').eq('user_id',user.id).order('date',{ascending:false}).limit(5);
+    if(error) throw error;
+    state.future=(data||[]).map(r=>({id:r.id,date:r.date,sourceDataUrl:r.source_data_url,resultDataUrl:r.result_data_url,note:r.note})).sort((a,b)=>a.date.localeCompare(b.date));
+    saveAll(); setSync('synced'); renderLooks();
+    const latest=state.future[state.future.length-1];
+    if(latest&&latest.resultDataUrl){ confetti(); toast('✨ Your future self is ready!'); }
+    else if(latest) toast('⏳ Still in the lab — give it a few minutes');
+  }catch(e){ console.warn(e); setSync('offline'); toast('⚠️ Couldn\'t reach the lab'); }
+}
+function renderFuture(){
+  const el=$('futureBody'); if(!el) return;
+  const row=state.future[state.future.length-1];
+  if(!row){
+    el.innerHTML=`<p class="muted small">Take one clean front-facing photo (good light, neutral face). Coach conjures what the LookMax protocol builds from <b>your</b> face: sharper jawline, upright neck, clear skin, healthy glow. Projections land here a few minutes after you submit.</p>
+      <div class="future-actions">${futureInputsHTML()}</div>`;
+    wireFutureInputs(); return;
+  }
+  if(row.resultDataUrl){
+    el.innerHTML=`<div class="future-grid">
+        <figure><img src="${row.sourceDataUrl}" alt="Today"><figcaption>📸 Today</figcaption></figure>
+        <figure class="after"><img src="${row.resultDataUrl}" alt="Future self"><figcaption>🔮 You, lookmaxed</figcaption></figure>
+      </div>
+      <p class="muted small" style="margin-top:10px">${esc(row.note||FUTURE_NOTE)}</p>
+      <div class="future-actions">${futureInputsHTML()}</div>`;
+    wireFutureInputs(); return;
+  }
+  el.innerHTML=`<div class="future-pending"><img src="${row.sourceDataUrl}" alt="Submitted photo"><div><b>⏳ In Coach's lab…</b><br><small class="muted">Your projection lands here in a few minutes. Submitted ${fmtDate(row.date)}.</small></div></div>
+    <button class="btn-ghost" onclick="checkFutureLab()">↻ Check the lab</button>`;
+}
 
 /* ================= COACH PULSE (personal trainer) ================= */
 function lastPerf(name){
